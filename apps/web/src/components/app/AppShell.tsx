@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Kbd } from "@/components/ui/kbd"
+import { Keys } from "./Keys"
 import { Separator } from "@/components/ui/separator"
 import {
   Sidebar,
@@ -109,7 +110,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                         <SidebarMenuBadge className="font-bold text-primary">{todayCount}</SidebarMenuBadge>
                       ) : (
                         <SidebarMenuBadge className="opacity-0 transition-opacity group-hover/menu-item:opacity-100">
-                          <Kbd>{item.keys}</Kbd>
+                          <Keys combo={item.keys} />
                         </SidebarMenuBadge>
                       )}
                     </SidebarMenuItem>

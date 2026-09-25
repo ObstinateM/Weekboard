@@ -7,12 +7,12 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandSeparator,
-  CommandShortcut
+  CommandSeparator
 } from "@/components/ui/command"
 import { logout } from "@/lib/api"
 import { useMe, useNotes, useSettings, useTasks, useViews } from "@/lib/queries"
 import { useUi } from "@/lib/store"
+import { Keys } from "./Keys"
 import { StatusGlyph } from "./status"
 import { toggleTheme } from "./theme"
 
@@ -41,24 +41,24 @@ export function CommandPalette({ onNewNote }: { onNewNote: () => void }) {
         <CommandEmpty>nothing matches</CommandEmpty>
         <CommandGroup heading="go">
           <CommandItem onSelect={() => run(() => navigate("/"))}>
-            today <CommandShortcut>g t</CommandShortcut>
+            today <Keys combo="g t" className="ml-auto" />
           </CommandItem>
           <CommandItem onSelect={() => run(() => navigate("/board"))}>
-            board <CommandShortcut>g b</CommandShortcut>
+            board <Keys combo="g b" className="ml-auto" />
           </CommandItem>
           <CommandItem onSelect={() => run(() => navigate("/notes"))}>
-            notes <CommandShortcut>g n</CommandShortcut>
+            notes <Keys combo="g n" className="ml-auto" />
           </CommandItem>
           <CommandItem onSelect={() => run(() => navigate("/archive"))}>
-            archive <CommandShortcut>g a</CommandShortcut>
+            archive <Keys combo="g a" className="ml-auto" />
           </CommandItem>
         </CommandGroup>
         <CommandGroup heading="do">
           <CommandItem onSelect={() => run(() => capture())}>
-            new task <CommandShortcut>c</CommandShortcut>
+            new task <Keys combo="c" className="ml-auto" />
           </CommandItem>
           <CommandItem onSelect={() => run(onNewNote)}>
-            new meeting note <CommandShortcut>n</CommandShortcut>
+            new meeting note <Keys combo="n" className="ml-auto" />
           </CommandItem>
           <CommandItem onSelect={() => run(toggleTheme)}>switch light / dark</CommandItem>
           {me && (
@@ -67,7 +67,7 @@ export function CommandPalette({ onNewNote }: { onNewNote: () => void }) {
             </CommandItem>
           )}
           <CommandItem onSelect={() => run(() => setOverlay("help"))}>
-            keys <CommandShortcut>?</CommandShortcut>
+            keys <Keys combo="?" className="ml-auto" />
           </CommandItem>
           <CommandItem onSelect={() => run(() => void logout())}>sign out</CommandItem>
         </CommandGroup>

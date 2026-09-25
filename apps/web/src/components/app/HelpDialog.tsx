@@ -1,5 +1,6 @@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Kbd, KbdGroup } from "@/components/ui/kbd"
+import { KbdGroup } from "@/components/ui/kbd"
+import { Keys } from "./Keys"
 import { useUi } from "@/lib/store"
 
 const SECTIONS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, ReadonlyArray<string>]>]> = [
@@ -9,7 +10,8 @@ const SECTIONS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, 
       ["up / down", ["k", "j"]],
       ["left / right", ["h", "l"]],
       ["first / last", ["g g", "G"]],
-      ["today · board · notes · archive", ["g t", "g b", "g n", "g a"]],
+      ["today · board · notes", ["g t", "g b", "g n"]],
+      ["archive", ["g a"]],
       ["filter", ["/"]],
       ["command palette", [":", "⌘k"]]
     ]
@@ -64,9 +66,9 @@ export function HelpDialog() {
                 {rows.map(([label, ks]) => (
                   <div key={label} className="flex items-center justify-between gap-3 border-b border-border/60 py-1.5 last:border-none">
                     <dt>{label}</dt>
-                    <dd>
-                      <KbdGroup>
-                        {ks.map((k) => (k === "…" ? <span key={k} className="text-muted-foreground">…</span> : <Kbd key={k}>{k}</Kbd>))}
+                    <dd className="shrink-0">
+                      <KbdGroup className="gap-2">
+                        {ks.map((k) => (k === "…" ? <span key={k} className="-mx-1 text-muted-foreground">…</span> : <Keys key={k} combo={k} />))}
                       </KbdGroup>
                     </dd>
                   </div>
