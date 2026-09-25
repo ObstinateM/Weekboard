@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Kbd } from "@/components/ui/kbd"
+import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DropZone } from "@/components/app/DropZone"
 import { TaskCard } from "@/components/app/TaskCard"
@@ -24,6 +25,7 @@ export function TodayView() {
   const { data: notes = [] } = useNotes()
   const { data: me } = useMe()
   const filter = useUi((s) => s.filter)
+  const selected = useUi((s) => s.selected)
   const capture = useUi((s) => s.capture)
   const actions = useTaskActions()
   const newNote = useNewNote()
@@ -43,11 +45,24 @@ export function TodayView() {
 
   if (isPending) return <LoadingColumns />
 
+  const planned = todayOpen.length + todayDone.length
+  // Inbox and upcoming recede so today leads, and come back while they hold the selection, the pointer or focus.
+  const inInbox = inbox.some((t) => t.id === selected)
+  const inUpcoming = !inInbox && vis.some((t) => t.id === selected && t.day !== null && t.day > today)
+  const recede = (holdsSelection: boolean) =>
+    cn("transition-opacity duration-200 hover:opacity-100 focus-within:opacity-100", !holdsSelection && "opacity-60")
+
   const card = (t: Task, showDay = false) => <TaskCard key={t.id} task={t} all={all} showDay={showDay} />
 
   return (
     <div className="grid items-start gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.35fr)_minmax(0,1fr)] md:grid-cols-2">
-      <DropZone onDropTask={(id) => actions.setDay(id, null)} data-col="inbox" className="order-2 rounded-lg p-2 md:order-1" aria-label="inbox">
+      <DropZone
+        onDropTask={(id) => actions.setDay(id, null)}
+        data-col="inbox"
+        data-receded={!inInbox}
+        className={cn("order-2 rounded-lg p-2 md:order-1", recede(inInbox))}
+        aria-label="inbox"
+      >
         <ColumnHeader title="inbox" count={inbox.length} />
         {inbox.length > 0 ? (
           <div className="flex flex-col gap-1">{inbox.map((t) => card(t))}</div>
@@ -59,7 +74,7 @@ export function TodayView() {
       <DropZone
         onDropTask={(id) => actions.setDay(id, today)}
         data-col="today"
-        className="order-1 rounded-lg border border-border bg-card/40 p-3 md:order-2 md:col-span-2 lg:col-span-1"
+        className="order-1 rounded-lg border border-primary/25 bg-card p-3 md:order-2 md:col-span-2 lg:col-span-1"
         aria-label="today"
       >
         <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -70,6 +85,7 @@ export function TodayView() {
           <span className="ml-auto text-[0.85rem] text-muted-foreground">
             {todayOpen.length} open · {todayDone.length} done
           </span>
+          <Progress value={planned > 0 ? (todayDone.length / planned) * 100 : 0} aria-label="done today" className="mt-1.5 h-1 bg-border/70" />
         </div>
 
         {tray && slipped.length > 0 && (
@@ -153,7 +169,7 @@ export function TodayView() {
         )}
       </DropZone>
 
-      <section className="order-3 flex flex-col gap-1" aria-label="upcoming">
+      <section data-receded={!inUpcoming} className={cn("order-3 flex flex-col gap-1", recede(inUpcoming))} aria-label="upcoming">
         <ColumnHeader title="upcoming" />
         {days.map((d, i) => {
           const list = vis.filter((t) => t.day === d && t.status !== "dropped").sort(byRank)

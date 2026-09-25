@@ -127,3 +127,23 @@ test("edits tags and people as completed chips in the sheet", async ({ app: page
   await expect(c).toContainText("#fresh")
   await expect(c).toContainText("@sam")
 })
+
+test("keeps today forward and brings back the column holding the selection", async ({ app: page }) => {
+  await addTask(page, "Today thing ^today")
+  await addTask(page, "Inbox thing")
+  await addTask(page, "Later thing ^tom")
+  const inbox = page.locator('[data-col="inbox"]')
+  const upcoming = page.locator('section[aria-label="upcoming"]')
+
+  await card(page, "Today thing").click()
+  await expect(inbox).toHaveAttribute("data-receded", "true")
+  await expect(upcoming).toHaveAttribute("data-receded", "true")
+
+  await page.keyboard.press("h")
+  await expect(page.locator('[data-task-card][data-selected="true"]')).toContainText("Inbox thing")
+  await expect(inbox).toHaveAttribute("data-receded", "false")
+
+  await card(page, "Later thing").click()
+  await expect(upcoming).toHaveAttribute("data-receded", "false")
+  await expect(inbox).toHaveAttribute("data-receded", "true")
+})
