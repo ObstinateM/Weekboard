@@ -181,6 +181,31 @@
       linear-gradient(90deg, var(--grid) 1px, transparent 1px);
     background-size: 24px 24px;
   }
+  :is(
+      button,
+      a[href],
+      summary,
+      select,
+      label[for],
+      input[type="checkbox"],
+      input[type="radio"],
+      input[type="date"],
+      input[type="time"],
+      [role="button"],
+      [role="tab"],
+      [role="switch"],
+      [role="radio"],
+      [role="checkbox"],
+      [role="option"],
+      [role="menuitem"],
+      [role="menuitemradio"],
+      [role="menuitemcheckbox"],
+      [role="combobox"]):not(:disabled, [aria-disabled="true"], [data-disabled]) {
+    cursor: pointer;
+  }
+  :is(button, [role="button"], [role="menuitem"], [role="option"], [role="tab"], [role="switch"]):is(:disabled, [aria-disabled="true"], [data-disabled]) {
+    cursor: not-allowed;
+  }
   ::selection {
     background: color-mix(in srgb, var(--primary) 30%, transparent);
   }

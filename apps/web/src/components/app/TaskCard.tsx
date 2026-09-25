@@ -91,7 +91,7 @@ export function TaskCard({ task, all, showDay, showSource = true, readOnly, dim 
         "data-[selected=true]:border-primary/60 data-[selected=true]:bg-card data-[selected=true]:shadow-[0_0_0_3px_var(--glow)]",
         flash && "animate-flash",
         dim && "opacity-45",
-        !readOnly && "cursor-default active:cursor-grabbing"
+        !readOnly && "cursor-pointer active:cursor-grabbing"
       )}
     >
       <span
