@@ -12,17 +12,12 @@ import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { useTaskActions, useTasks } from "@/lib/queries"
+import { useKnownTokens, useTaskActions, useTasks } from "@/lib/queries"
 import { useUi } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { STATUS_META, StatusGlyph } from "./status"
 import { CodeText } from "./CodeText"
-
-const words = (value: string, prefix: "#" | "@") =>
-  value
-    .split(/[\s,]+/)
-    .filter(Boolean)
-    .map((w) => (w.startsWith(prefix) ? w : `${prefix}${w}`).toLowerCase())
+import { TokenField } from "./TokenField"
 
 export function TaskSheet() {
   const openId = useUi((s) => s.openTask)
@@ -37,6 +32,10 @@ export function TaskSheet() {
         className="w-full gap-0 overflow-y-auto border-l-border bg-background p-0 sm:max-w-md"
         onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => {
+          // Escape closes an open tag or people list first, not the whole sheet.
+          if (e.currentTarget instanceof Element && e.currentTarget.querySelector("[data-slot=combobox-content][data-open]")) e.preventDefault()
+        }}
       >
         {task && <TaskDetails key={task.id} task={task} all={tasks} />}
       </SheetContent>
@@ -50,14 +49,12 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
   const { today } = actions
   const [title, setTitle] = useState(task.title)
   const [notes, setNotes] = useState(task.notes)
-  const [tags, setTags] = useState(task.tags.join(" "))
-  const [people, setPeople] = useState(task.people.join(" "))
+  const known = useKnownTokens()
+  const [popupRoot, setPopupRoot] = useState<HTMLDivElement | null>(null)
   const [dayOpen, setDayOpen] = useState(false)
   const [depOpen, setDepOpen] = useState(false)
 
   useEffect(() => setTitle(task.title), [task.title])
-  useEffect(() => setTags(task.tags.join(" ")), [task.tags])
-  useEffect(() => setPeople(task.people.join(" ")), [task.people])
 
   const deps = task.deps.map((id) => all.find((t) => t.id === id)).filter((t): t is Task => !!t)
   const blocks = all.filter((t) => t.deps.includes(task.id))
@@ -69,14 +66,6 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
     else setTitle(task.title)
   }
   const commitNotes = () => notes !== task.notes && void actions.patch(task.id, { notes })
-  const commitTags = () => {
-    const v = words(tags, "#")
-    if (v.join(" ") !== task.tags.join(" ")) void actions.patch(task.id, { tags: v })
-  }
-  const commitPeople = () => {
-    const v = words(people, "@")
-    if (v.join(" ") !== task.people.join(" ")) void actions.patch(task.id, { people: v })
-  }
 
   const blurOnEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") e.currentTarget.blur()
@@ -112,9 +101,10 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
             type="single"
             value={task.status}
             onValueChange={(v) => v && actions.setStatus(task.id, v as Task["status"])}
-            className="flex w-full flex-wrap justify-start gap-1"
+            className="flex w-full flex-wrap justify-start"
             variant="outline"
             size="sm"
+            spacing={1}
           >
             {TASK_STATUSES.map((s) => (
               <ToggleGroupItem
@@ -169,11 +159,29 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
         <div className="grid grid-cols-2 gap-3">
           <Field>
             <FieldLabel htmlFor="task-tags" className="label">tags</FieldLabel>
-            <Input id="task-tags" value={tags} onChange={(e) => setTags(e.target.value)} onBlur={commitTags} onKeyDown={blurOnEnter} placeholder="#project" />
+            <TokenField
+              id="task-tags"
+              sigil="#"
+              value={task.tags}
+              known={known.tags}
+              onChange={(tags) => void actions.patch(task.id, { tags })}
+              placeholder="#project"
+              container={popupRoot}
+              tokenClassName="text-primary"
+            />
           </Field>
           <Field>
             <FieldLabel htmlFor="task-people" className="label">people</FieldLabel>
-            <Input id="task-people" value={people} onChange={(e) => setPeople(e.target.value)} onBlur={commitPeople} onKeyDown={blurOnEnter} placeholder="@someone" />
+            <TokenField
+              id="task-people"
+              sigil="@"
+              value={task.people}
+              known={known.people}
+              onChange={(people) => void actions.patch(task.id, { people })}
+              placeholder="@someone"
+              container={popupRoot}
+              tokenClassName="text-foreground/75"
+            />
           </Field>
         </div>
 
@@ -280,6 +288,8 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
           </Button>
         </div>
       </FieldGroup>
+      {/* Tag and people lists render here so the sheet's modal layer keeps them clickable. */}
+      <div ref={setPopupRoot} />
     </>
   )
 }

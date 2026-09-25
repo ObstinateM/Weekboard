@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useCallback } from "react"
+import { useCallback, useMemo } from "react"
 import { toast } from "sonner"
 import {
   addDays,
@@ -38,6 +38,25 @@ export const useNoteTasks = (id: string | null, enabled: boolean) =>
 export const useArchive = () => useQuery({ queryKey: keys.archive, queryFn: () => api((c) => c.archive.list()) })
 export const useSharedBoard = (id: string | null) =>
   useQuery({ queryKey: keys.board(id ?? ""), queryFn: () => api((c) => c.views.board({ params: { id: id! } })), enabled: !!id })
+
+const byFrequency = (lists: ReadonlyArray<ReadonlyArray<string>>) => {
+  const counts = new Map<string, number>()
+  for (const list of lists) for (const v of list) counts.set(v, (counts.get(v) ?? 0) + 1)
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([v]) => v)
+}
+
+// Every tag and person already in use, most used first.
+export const useKnownTokens = () => {
+  const { data: tasks = [] } = useTasks()
+  const { data: notes = [] } = useNotes()
+  return useMemo(
+    () => ({
+      tags: byFrequency([...tasks.map((t) => t.tags), ...notes.map((n) => n.tags)]),
+      people: byFrequency([...tasks.map((t) => t.people), ...notes.map((n) => n.people)])
+    }),
+    [tasks, notes]
+  )
+}
 
 const errorToast = (e: unknown) => toast.error(e instanceof Error ? e.message : "Something went wrong")
 

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
   addDays,
   type DayKey,
@@ -14,7 +14,7 @@ import {
 } from "@weekboard/domain"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Kbd } from "@/components/ui/kbd"
-import { useNotes, useTaskActions, useTasks } from "@/lib/queries"
+import { useKnownTokens, useTaskActions } from "@/lib/queries"
 import { useUi } from "@/lib/store"
 import { reveal } from "@/lib/spatial"
 import { CodeText } from "./CodeText"
@@ -36,22 +36,13 @@ const TOKEN_CLASS: Record<TokenAt["sigil"], string> = {
   "!": ""
 }
 
-const byFrequency = (lists: ReadonlyArray<ReadonlyArray<string>>) => {
-  const counts = new Map<string, number>()
-  for (const list of lists) for (const v of list) counts.set(v, (counts.get(v) ?? 0) + 1)
-  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([v]) => v)
-}
-
 const daySuggestions = (query: string, today: DayKey): Array<Suggestion> => {
   const words = ["today", "tom", ...Array.from({ length: 7 }, (_, i) => WEEKDAYS[weekday(addDays(today, i + 2))]!), "inbox"]
   return words.filter((w) => w.startsWith(query)).map((w) => ({ value: w, hint: relativeDay(parseDay(w, today) ?? null, today) }))
 }
 
 function useSuggestions(token: TokenAt | undefined, today: DayKey): Array<Suggestion> {
-  const { data: tasks = [] } = useTasks()
-  const { data: notes = [] } = useNotes()
-  const tags = useMemo(() => byFrequency([...tasks.map((t) => t.tags), ...notes.map((n) => n.tags)]), [tasks, notes])
-  const people = useMemo(() => byFrequency([...tasks.map((t) => t.people), ...notes.map((n) => n.people)]), [tasks, notes])
+  const { tags, people } = useKnownTokens()
 
   if (!token) return []
   const q = token.query.toLowerCase()
