@@ -16,6 +16,7 @@ import { useTaskActions, useTasks } from "@/lib/queries"
 import { useUi } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { STATUS_META, StatusGlyph } from "./status"
+import { CodeText } from "./CodeText"
 
 const words = (value: string, prefix: "#" | "@") =>
   value
@@ -183,7 +184,7 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
               <div key={d.id} className="group/dep flex items-center gap-1.5 rounded-sm bg-card px-1.5 py-1">
                 <StatusGlyph status={d.status} className="animate-none" />
                 <button type="button" className="min-w-0 flex-1 truncate text-left hover:underline" onClick={() => open(d.id)}>
-                  {d.title}
+                  <CodeText text={d.title} />
                 </button>
                 <Button
                   variant="ghost"
@@ -218,7 +219,7 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
                           }}
                         >
                           <StatusGlyph status={c.status} className="animate-none" />
-                          <span className="truncate">{c.title}</span>
+                          <span className="truncate"><CodeText text={c.title} /></span>
                         </CommandItem>
                       ))}
                     </CommandGroup>
@@ -236,7 +237,7 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
               {blocks.map((b) => (
                 <button key={b.id} type="button" onClick={() => open(b.id)} className="flex items-center gap-1.5 rounded-sm bg-card px-1.5 py-1 text-left hover:bg-accent">
                   <StatusGlyph status={b.status} className="animate-none" />
-                  <span className="truncate">{b.title}</span>
+                  <span className="truncate"><CodeText text={b.title} /></span>
                 </button>
               ))}
             </div>

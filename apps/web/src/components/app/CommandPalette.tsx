@@ -15,6 +15,7 @@ import { useUi } from "@/lib/store"
 import { Keys } from "./Keys"
 import { StatusGlyph } from "./status"
 import { toggleTheme } from "./theme"
+import { CodeText } from "./CodeText"
 
 export function CommandPalette({ onNewNote }: { onNewNote: () => void }) {
   const overlay = useUi((s) => s.overlay)
@@ -97,7 +98,7 @@ export function CommandPalette({ onNewNote }: { onNewNote: () => void }) {
             .map((t) => (
               <CommandItem key={t.id} value={`task ${t.title} ${t.tags.join(" ")} ${t.people.join(" ")} ${t.id}`} onSelect={() => run(() => openTask(t.id))}>
                 <StatusGlyph status={t.status} className="animate-none" />
-                <span className="truncate">{t.title}</span>
+                <span className="truncate"><CodeText text={t.title} /></span>
                 <span className="ml-auto shrink-0 text-muted-foreground">{t.tags[0]}</span>
               </CommandItem>
             ))}

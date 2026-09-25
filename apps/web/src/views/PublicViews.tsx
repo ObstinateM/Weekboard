@@ -7,6 +7,7 @@ import { NoteText } from "@/components/app/NoteText"
 import { StatusGlyph } from "@/components/app/status"
 import { api } from "@/lib/api"
 import { Board } from "./BoardView"
+import { CodeText } from "@/components/app/CodeText"
 
 function Frame({ children }: { children: React.ReactNode }) {
   return (
@@ -55,7 +56,7 @@ export function PublicNoteView() {
                 <li key={t.id} className="flex items-start gap-1.5">
                   <StatusGlyph status={t.status} className="animate-none" />
                   <span>
-                    {t.title}
+                    <CodeText text={t.title} />
                     <span className="block text-[0.8rem] text-muted-foreground">
                       {t.status} · {relativeDay(t.day, today)}
                       {t.people.length > 0 && ` · ${t.people.join(" ")}`}

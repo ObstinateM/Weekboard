@@ -32,6 +32,7 @@ import { useTaskActions } from "@/lib/queries"
 import { useUi } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { STATUS_META, StatusGlyph } from "./status"
+import { CodeText } from "./CodeText"
 
 const STATUS_KEYS: Record<string, string> = { todo: "1", doing: "2", blocked: "3", waiting: "4", done: "5", dropped: "6" }
 
@@ -129,7 +130,7 @@ export function TaskCard({ task, all, showDay, showSource = true, readOnly, dim 
       <div className="min-w-0 flex-1">
         <div className="leading-snug break-words">
           <span className={cn("strike", closed && "text-muted-foreground")} data-on={closed}>
-            {task.title}
+            <CodeText text={task.title} />
           </span>
         </div>
         <Meta task={task} showDay={showDay} showSource={showSource} slipped={slipped} openDeps={openDeps} depsCount={deps.length} blocks={blocks.length} today={today} />

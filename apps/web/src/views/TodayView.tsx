@@ -14,6 +14,7 @@ import { useNewNote } from "@/hooks/useNewNote"
 import { useMe, useNotes, useTaskActions, useTasks } from "@/lib/queries"
 import { useUi } from "@/lib/store"
 import { cn } from "@/lib/utils"
+import { CodeText } from "@/components/app/CodeText"
 
 const RANK: Record<string, number> = { doing: 0, todo: 1, blocked: 2, waiting: 3, done: 4, dropped: 5 }
 const byRank = (a: Task, b: Task) => RANK[a.status]! - RANK[b.status]! || b.slip - a.slip || a.createdAt.localeCompare(b.createdAt)
@@ -81,7 +82,7 @@ export function TodayView() {
                 {slipped.map((t) => (
                   <li key={t.id} className="group/slip flex flex-col gap-1 border-t border-st-waiting/20 py-2 first:border-none">
                     <span className="flex items-baseline gap-2 text-foreground">
-                      <span className="min-w-0 flex-1">{t.title}</span>
+                      <span className="min-w-0 flex-1"><CodeText text={t.title} /></span>
                       <span className="shrink-0 text-[0.8rem] text-muted-foreground">{shortDay(t.day!)}</span>
                     </span>
                     <span className="flex gap-1">

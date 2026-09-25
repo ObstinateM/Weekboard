@@ -22,6 +22,7 @@ import { useNoteActions, useNotes, useNoteTasks, useTasks } from "@/lib/queries"
 import { useUi } from "@/lib/store"
 import { useToday } from "@/lib/today"
 import { cn } from "@/lib/utils"
+import { CodeText } from "@/components/app/CodeText"
 
 export function NotesView() {
   const { id } = useParams<{ id?: string }>()
@@ -362,7 +363,7 @@ function LinkedTask({ task, readOnly }: { task: Task; readOnly: boolean }) {
       <StatusGlyph status={task.status} className="animate-none" />
       <span className="min-w-0 flex-1">
         <span className={cn("strike", (task.status === "done" || task.status === "dropped") && "text-muted-foreground")} data-on={task.status === "done" || task.status === "dropped"}>
-          {task.title}
+          <CodeText text={task.title} />
         </span>
         <span className="block text-[0.8rem] text-muted-foreground">
           {relativeDay(task.day, today)}

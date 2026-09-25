@@ -53,3 +53,35 @@ test("pushes a task to tomorrow with >", async ({ app: page }) => {
   await page.keyboard.press(">")
   await expect(page.locator('section[aria-label="upcoming"]')).toContainText("Push me")
 })
+
+test("completes tokens while typing and renders backticks as code", async ({ app: page }) => {
+  await addTask(page, "Seed a tag #launchpad")
+  await page.keyboard.press("c")
+  const input = page.getByRole("textbox", { name: "new task" })
+  const suggestions = page.getByRole("listbox", { name: "suggestions" })
+
+  await input.pressSequentially("Clean `rm -rf #tmp` #lau")
+  await expect(suggestions.getByRole("option")).toHaveText(["#launchpad"])
+  await input.press("Tab")
+  await expect(input).toHaveValue("Clean `rm -rf #tmp` #launchpad ")
+
+  await input.pressSequentially("!blo")
+  await expect(suggestions.getByRole("option", { selected: true })).toHaveText("!blocked")
+  await input.press("Enter")
+  await expect(input).toHaveValue("Clean `rm -rf #tmp` #launchpad !blocked ")
+
+  await input.pressSequentially("^tod")
+  await expect(suggestions).toBeVisible()
+  await input.press("Escape")
+  await expect(suggestions).toBeHidden()
+  await expect(input).toBeFocused()
+  await input.pressSequentially("ay")
+  await input.press("Enter")
+  await expect(input).toBeHidden()
+
+  const c = card(page, "Clean")
+  await expect(c.locator("code")).toHaveText("rm -rf #tmp")
+  await expect(c).toContainText("#launchpad")
+  await expect(c).toContainText("blocked")
+  await expect(page.locator('[data-col="today-open"]')).toContainText("Clean")
+})

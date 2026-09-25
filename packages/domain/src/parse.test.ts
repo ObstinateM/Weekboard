@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { addDays, matchesFilter, parseDay, parseLine, parseNote } from "./index"
+import { addDays, matchesFilter, parseDay, parseLine, parseNote, tokenAt } from "./index"
 
 const today = "2026-09-25"
 
@@ -37,6 +37,33 @@ describe("parseLine", () => {
     expect(p.title).toBe("Ship it ^soon !now")
     expect(p.day).toBeUndefined()
     expect(p.status).toBeUndefined()
+  })
+})
+
+describe("parseLine code spans", () => {
+  it("keeps tokens inside backticks in the title, spacing included", () => {
+    const p = parseLine("Rename `#legacy  flag` in `a^b` #acme ^tom", today)
+    expect(p.title).toBe("Rename `#legacy  flag` in `a^b`")
+    expect(p.tags).toEqual(["#acme"])
+    expect(p.day).toBe("2026-09-26")
+  })
+  it("keeps punctuation glued to a span and tolerates an unclosed one", () => {
+    expect(parseLine("run `pnpm test`, then ship", today).title).toBe("run `pnpm test`, then ship")
+    expect(parseLine("broken `quote #tag", today)).toMatchObject({ title: "broken `quote", tags: ["#tag"] })
+  })
+})
+
+describe("tokenAt", () => {
+  it("finds the token under the caret", () => {
+    expect(tokenAt("Fix #ac", 7)).toEqual({ sigil: "#", query: "ac", start: 4, end: 7 })
+    expect(tokenAt("Fix ^fr later", 7)).toEqual({ sigil: "^", query: "fr", start: 4, end: 7 })
+    expect(tokenAt("Fix !", 5)).toEqual({ sigil: "!", query: "", start: 4, end: 5 })
+    expect(tokenAt("ping @ju #x", 7)).toEqual({ sigil: "@", query: "ju", start: 5, end: 8 })
+  })
+  it("ignores plain words and code spans", () => {
+    expect(tokenAt("Fix it", 6)).toBeUndefined()
+    expect(tokenAt("Fix `#ac", 8)).toBeUndefined()
+    expect(tokenAt("Fix #a#b", 8)).toBeUndefined()
   })
 })
 

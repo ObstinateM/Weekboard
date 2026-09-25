@@ -244,6 +244,11 @@
   .strike[data-on="true"] {
     background-size: 100% 1px;
   }
+  .code {
+    @apply rounded-sm border border-border bg-muted px-1 py-px text-[0.82em] text-foreground;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    box-decoration-break: clone;
+  }
   .scrollbar-thin {
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;

@@ -38,15 +38,19 @@ export interface ParsedLine {
 const TAG = /^#[\p{L}\p{N}_\-/.]+$/u
 const PERSON = /^@[\p{L}\p{N}_\-.]+$/u
 
+// A word runs to the next whitespace outside backticks, so `code spans` stay whole.
+const WORD = /(?:`[^`]*`|[^\s`]+|`)+/g
+
 export const parseLine = (input: string, today: DayKey): ParsedLine => {
   const tags: Array<string> = []
   const people: Array<string> = []
   const rest: Array<string> = []
   let day: DayKey | null | undefined
   let status: TaskStatus | undefined
-  for (const w of input.trim().split(/\s+/)) {
-    if (!w) continue
-    if (TAG.test(w)) {
+  for (const [w] of input.matchAll(WORD)) {
+    if (w.includes("`")) {
+      rest.push(w)
+    } else if (TAG.test(w)) {
       const tag = w.toLowerCase()
       if (!tags.includes(tag)) tags.push(tag)
     } else if (PERSON.test(w)) {
@@ -63,6 +67,27 @@ export const parseLine = (input: string, today: DayKey): ParsedLine => {
     }
   }
   return { title: rest.join(" "), tags, people, day, status }
+}
+
+export type TokenSigil = "#" | "@" | "^" | "!"
+
+export interface TokenAt {
+  readonly sigil: TokenSigil
+  readonly query: string
+  readonly start: number
+  readonly end: number
+}
+
+// The #, @, ^ or ! token being typed at the caret, outside code spans.
+export const tokenAt = (input: string, caret: number): TokenAt | undefined => {
+  if ((input.slice(0, caret).match(/`/g) ?? []).length % 2 === 1) return undefined
+  const start = input.slice(0, caret).search(/\S*$/)
+  const end = caret + input.slice(caret).search(/\s|$/)
+  const sigil = input[start]
+  if (sigil !== "#" && sigil !== "@" && sigil !== "^" && sigil !== "!") return undefined
+  const query = input.slice(start + 1, end)
+  if (/[`#@^!]/.test(query)) return undefined
+  return { sigil, query, start, end }
 }
 
 export interface ParsedNote {
