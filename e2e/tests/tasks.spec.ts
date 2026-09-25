@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test"
 import { addTask, card, expect, test } from "./fixtures"
 
 test("captures a task with tokens and plans it", async ({ app: page }) => {
@@ -147,3 +148,22 @@ test("keeps today forward and brings back the column holding the selection", asy
   await expect(upcoming).toHaveAttribute("data-receded", "false")
   await expect(inbox).toHaveAttribute("data-receded", "true")
 })
+
+for (const [how, close] of [
+  ["escape", (page: Page) => page.keyboard.press("Escape")],
+  ["the close button", (page: Page) => page.getByRole("dialog").getByRole("button", { name: "close" }).click()],
+  ["a click outside", (page: Page) => page.mouse.click(200, 450)]
+] as const) {
+  test(`saves notes still being typed when the sheet closes with ${how}`, async ({ app: page }) => {
+    await addTask(page, "Quick notes")
+    await card(page, "Quick notes").dblclick()
+    const sheet = page.getByRole("dialog")
+    await sheet.getByLabel("notes").fill("typed and gone")
+    await close(page)
+    await expect(sheet).toBeHidden()
+    await expect(card(page, "Quick notes").getByLabel("has notes")).toBeVisible()
+    await page.reload()
+    await card(page, "Quick notes").dblclick()
+    await expect(page.getByRole("dialog").getByLabel("notes")).toHaveValue("typed and gone")
+  })
+}

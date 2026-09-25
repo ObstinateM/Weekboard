@@ -1,5 +1,5 @@
 import { Archive, CalendarDays, X } from "lucide-react"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { addDays, fromDayKey, isClosed, relativeDay, shortDay, type Task, TASK_STATUSES, toDayKey } from "@weekboard/domain"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
@@ -55,6 +55,20 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
   const [depOpen, setDepOpen] = useState(false)
 
   useEffect(() => setTitle(task.title), [task.title])
+
+  // Closing the sheet (escape, j/k to another task) unmounts the fields before their blur fires, so save what is still being typed.
+  const unsaved = useRef({ task, title, notes, patch: actions.patch })
+  unsaved.current = { task, title, notes, patch: actions.patch }
+  useEffect(
+    () => () => {
+      const { task, title, notes, patch } = unsaved.current
+      const changes: { title?: string; notes?: string } = {}
+      if (title.trim() && title.trim() !== task.title) changes.title = title.trim()
+      if (notes !== task.notes) changes.notes = notes
+      if (changes.title !== undefined || changes.notes !== undefined) void patch(task.id, changes)
+    },
+    []
+  )
 
   const deps = task.deps.map((id) => all.find((t) => t.id === id)).filter((t): t is Task => !!t)
   const blocks = all.filter((t) => t.deps.includes(task.id))
