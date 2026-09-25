@@ -1,0 +1,15 @@
+{
+  "name": "@weekboard/e2e",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@effect/sql-pg": "4.0.0-rc.117",
+    "@playwright/test": "latest",
+    "effect": "4.0.0-rc.117"
+  }
+}

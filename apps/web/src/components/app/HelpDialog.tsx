@@ -1,0 +1,81 @@
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Kbd, KbdGroup } from "@/components/ui/kbd"
+import { useUi } from "@/lib/store"
+
+const SECTIONS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, ReadonlyArray<string>]>]> = [
+  [
+    "move",
+    [
+      ["up / down", ["k", "j"]],
+      ["left / right", ["h", "l"]],
+      ["first / last", ["g g", "G"]],
+      ["today · board · notes · archive", ["g t", "g b", "g n", "g a"]],
+      ["filter", ["/"]],
+      ["command palette", [":", "⌘k"]]
+    ]
+  ],
+  [
+    "selected task",
+    [
+      ["details", ["↵", "o"]],
+      ["done / undo", ["x"]],
+      ["cycle status", ["s"]],
+      ["set status", ["1", "…", "6"]],
+      ["next day / previous day", [">", "<"]],
+      ["plan for today", ["t"]],
+      ["drop", ["d d"]],
+      ["archive (undo in the toast)", ["⌫"]]
+    ]
+  ],
+  [
+    "create",
+    [
+      ["new task", ["c"]],
+      ["new task on selected day", ["C"]],
+      ["new meeting note", ["n"]]
+    ]
+  ],
+  [
+    "board",
+    [
+      ["cycle grouping", ["v"]],
+      ["hide done", ["H"]],
+      ["present", ["p"]],
+      ["close anything", ["esc"]]
+    ]
+  ]
+]
+
+export function HelpDialog() {
+  const overlay = useUi((s) => s.overlay)
+  const setOverlay = useUi((s) => s.setOverlay)
+  return (
+    <Dialog open={overlay === "help"} onOpenChange={(o) => !o && setOverlay(null)}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="text-[1.3rem]">keys</DialogTitle>
+          <DialogDescription className="sr-only">keyboard shortcuts</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+          {SECTIONS.map(([title, rows]) => (
+            <section key={title}>
+              <h3 className="label rule mb-1.5">{title}</h3>
+              <dl className="flex flex-col">
+                {rows.map(([label, ks]) => (
+                  <div key={label} className="flex items-center justify-between gap-3 border-b border-border/60 py-1.5 last:border-none">
+                    <dt>{label}</dt>
+                    <dd>
+                      <KbdGroup>
+                        {ks.map((k) => (k === "…" ? <span key={k} className="text-muted-foreground">…</span> : <Kbd key={k}>{k}</Kbd>))}
+                      </KbdGroup>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}

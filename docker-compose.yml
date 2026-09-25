@@ -1,0 +1,37 @@
+services:
+  weekboard:
+    build: .
+    # or use a published image instead of building:
+    # image: ghcr.io/<owner>/weekboard:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgres://weekboard:${POSTGRES_PASSWORD:-change-me}@postgres:5432/weekboard
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
+      PASSWORD_LOGIN: ${PASSWORD_LOGIN:-true}
+      SIGNUP: ${SIGNUP:-true}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_DISPLAY_NAME: ${OIDC_DISPLAY_NAME:-single sign-on}
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: weekboard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: weekboard
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U weekboard"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  postgres:

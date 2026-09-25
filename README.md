@@ -1,0 +1,137 @@
+# weekboard
+
+A keyboard-first planner for your week. Tasks exist once, and the days, the board and your meeting notes are views onto them. Unfinished work carries over on its own, action items from a meeting become tasks as you type them, and the board shows what is blocked and by what.
+
+![Today view](docs/today.png)
+
+## Why
+
+A to-do list in a document fails at the same places every week: you copy yesterday's leftovers into today by hand, meeting notes and tasks blur together, and a task has nowhere to keep a status or a note. Weekboard fixes that:
+
+- **Days are views, not containers.** A task has a day. When the day passes without it being done, it rolls into today with a `↻` counter, or waits in a triage tray if you prefer to decide yourself.
+- **Meeting notes produce tasks.** In a note, a line starting with `!` is a decision and a line starting with `>` becomes a task, linked back to the meeting. Edit the line and the task follows.
+- **A board you can group any way.** By project, person, status or day, with dependency arrows, a "blockers only" filter, saved views and a full-screen present mode for stand-ups.
+- **Built for the keyboard.** `h j k l` move between cards by their position on screen, one key sets a status or moves a day, and a command palette covers the rest. Everything also works with the mouse, including drag and drop.
+- **Shareable.** Share a note or a saved view with another account by email, or publish a read-only link that needs no account.
+- **Nothing is lost by accident.** Deleting archives. The archive is where you restore, or delete for good.
+
+<table>
+  <tr>
+    <td><img src="docs/board.png" alt="Board grouped by project with dependency arrows"></td>
+    <td><img src="docs/notes.png" alt="Meeting note with decisions and actions turned into tasks"></td>
+  </tr>
+</table>
+
+## Self-hosting
+
+You need Docker and nothing else.
+
+```sh
+git clone <this repository> weekboard && cd weekboard
+cp .env.example .env        # set POSTGRES_PASSWORD and PUBLIC_URL
+docker compose up -d --build
+```
+
+Open `PUBLIC_URL` (http://localhost:3000 by default) and create the first account. Migrations run when the container starts.
+
+Put it behind a reverse proxy that terminates TLS for anything beyond your own machine. Session cookies are marked `Secure` when `PUBLIC_URL` starts with `https://`.
+
+### Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DATABASE_URL` | — | Postgres connection string. Tested with Postgres 16 and 17 |
+| `PUBLIC_URL` | `http://localhost:3000` | Where people reach the app. Used for cookies and the OIDC redirect |
+| `PASSWORD_LOGIN` | `true` | Email and password accounts |
+| `SIGNUP` | `true` | Whether anyone can create an account. Turn it off once your people are in |
+| `OIDC_ISSUER` | — | Issuer URL of an OpenID Connect provider. Enables single sign-on |
+| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | — | Credentials of a confidential client at that provider |
+| `OIDC_DISPLAY_NAME` | `single sign-on` | Label of the sign-in button ("continue with …") |
+| `PORT` | `3000` | Port the server listens on |
+
+At least one sign-in method has to be on. Both can be on at the same time.
+
+### Single sign-on
+
+Any OpenID Connect provider works: Authentik, Keycloak, Zitadel, Authelia, Google, Microsoft Entra. Create a confidential client using the authorization code flow, with:
+
+- redirect URI `<PUBLIC_URL>/auth/callback`
+- scopes `openid profile email`
+
+Weekboard uses PKCE, verifies the ID token against the provider's published keys, and creates the account on first sign-in. Accounts are keyed by the provider's subject, so a password account and an SSO account with the same email are separate.
+
+### Backups
+
+All state is in Postgres. `pg_dump` is enough:
+
+```sh
+docker compose exec postgres pg_dump -U weekboard weekboard > weekboard.sql
+```
+
+## Keyboard
+
+| Keys | Action |
+|---|---|
+| `j` `k` `h` `l` | move down, up, left, right between cards |
+| `↵` or `o` | open the selected task |
+| `x` | done / not done |
+| `s` · `1`–`6` | cycle status · set todo, doing, blocked, waiting, done, dropped |
+| `>` `<` | move to the next / previous day |
+| `t` | plan for today |
+| `d d` | drop |
+| `⌫` | archive (undo in the toast) |
+| `c` · `C` | new task · new task on the selected task's day |
+| `n` | new meeting note |
+| `/` | filter: `#tag`, `@person`, `!status`, or words |
+| `:` or `⌘k` | command palette |
+| `g t` `g b` `g n` `g a` | today, board, notes, archive |
+| `v` · `H` · `p` | board: cycle grouping · hide done · present |
+| `?` | every shortcut |
+
+When you type a task (`c`), tokens set its fields: `Write the release notes #launch @sam ^fri !doing`. Days accept `^today`, `^tom`, a weekday, `^30/09`, `^2026-10-12` or `^+3`. In a meeting note the same tokens work on action lines, and weekdays are read relative to the meeting's date.
+
+## Development
+
+Requirements: Node 24, pnpm 9, Docker for Postgres.
+
+```sh
+pnpm install
+pnpm dev:up                              # Postgres on localhost:5439
+cp apps/api/.env.example apps/api/.env
+pnpm dev                                 # API on :3210, web on :5199
+pnpm seed                                # optional: a demo account with sample data
+```
+
+The repository is a pnpm workspace:
+
+| Path | What |
+|---|---|
+| `packages/domain` | Schemas, the task and note parsers, and the HTTP API contract shared by server and client |
+| `apps/api` | The server: [Effect](https://effect.website) `HttpApi` on Postgres, OIDC and password sessions. In production it also serves the built web app |
+| `apps/web` | React, [shadcn/ui](https://ui.shadcn.com) primitives styled in place, TanStack Query over the typed Effect client |
+| `e2e` | Playwright tests against the production build |
+
+The client is derived from the same `HttpApi` definition the server implements, so a change to an endpoint is checked on both sides at compile time.
+
+### Tests
+
+```sh
+pnpm typecheck
+pnpm test          # parser unit tests, and API integration tests against a real Postgres
+pnpm build
+pnpm test:e2e      # Playwright, against the built app
+```
+
+API tests create and reset a `weekboard_test` database; end-to-end tests use `weekboard_e2e`. Override them with `TEST_DATABASE_URL` and `E2E_DATABASE_URL`. Locally, Playwright uses your installed Chrome; in CI it installs Chromium.
+
+### Releasing
+
+Push a `v*` tag. The release workflow builds the image and publishes it to the GitHub Container Registry of the repository owner.
+
+## License
+
+Weekboard is free to use, modify and share for **noncommercial** purposes: personal projects and hobbies, study, research, and use by charities, schools and public institutions. The exact terms are the [PolyForm Noncommercial License 1.0.0](LICENSE).
+
+**Commercial use needs an agreement first.** That includes using it inside a company, selling it, offering it as a paid or hosted service, or bundling it in a commercial product. Open an issue on this repository to discuss terms.
+
+Contributions are welcome under the conditions in [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -1,0 +1,25 @@
+{
+  "name": "@weekboard/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
+    "build": "node build.mjs",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.0.0-rc.117",
+    "@effect/sql-pg": "4.0.0-rc.117",
+    "@weekboard/domain": "workspace:*",
+    "effect": "4.0.0-rc.117",
+    "jose": "latest"
+  },
+  "devDependencies": {
+    "esbuild": "latest",
+    "tsx": "latest",
+    "vitest": "^5.0.2"
+  }
+}

@@ -1,0 +1,386 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useCallback } from "react"
+import { toast } from "sonner"
+import {
+  addDays,
+  type CarryMode,
+  isClosed,
+  type Note,
+  type NoteCreate,
+  type NoteUpdate,
+  relativeDay,
+  type SavedView,
+  type Task,
+  type TaskStatus,
+  type TaskUpdate,
+  type ViewCreate,
+  type ViewUpdate
+} from "@weekboard/domain"
+import { api } from "./api"
+import { useToday } from "./today"
+
+export const keys = {
+  me: ["me"] as const,
+  tasks: ["tasks"] as const,
+  notes: ["notes"] as const,
+  views: ["views"] as const,
+  noteTasks: (id: string) => ["note-tasks", id] as const,
+  board: (id: string) => ["board", id] as const,
+  archive: ["archive"] as const
+}
+
+export const useMe = () => useQuery({ queryKey: keys.me, queryFn: () => api((c) => c.me.get()), retry: false, staleTime: 60_000 })
+export const useTasks = () => useQuery({ queryKey: keys.tasks, queryFn: () => api((c) => c.tasks.list()) })
+export const useNotes = () => useQuery({ queryKey: keys.notes, queryFn: () => api((c) => c.notes.list()) })
+export const useViews = () => useQuery({ queryKey: keys.views, queryFn: () => api((c) => c.views.list()) })
+export const useNoteTasks = (id: string | null, enabled: boolean) =>
+  useQuery({ queryKey: keys.noteTasks(id ?? ""), queryFn: () => api((c) => c.notes.tasks({ params: { id: id! } })), enabled: enabled && !!id })
+export const useArchive = () => useQuery({ queryKey: keys.archive, queryFn: () => api((c) => c.archive.list()) })
+export const useSharedBoard = (id: string | null) =>
+  useQuery({ queryKey: keys.board(id ?? ""), queryFn: () => api((c) => c.views.board({ params: { id: id! } })), enabled: !!id })
+
+const errorToast = (e: unknown) => toast.error(e instanceof Error ? e.message : "Something went wrong")
+
+const applyPatch = (t: Task, patch: TaskUpdate): Task => {
+  const next = { ...t } as { -readonly [K in keyof Task]: Task[K] }
+  if (patch.title !== undefined) next.title = patch.title
+  if (patch.notes !== undefined) next.notes = patch.notes
+  if (patch.tags !== undefined) next.tags = patch.tags
+  if (patch.people !== undefined) next.people = patch.people
+  if (patch.deps !== undefined) next.deps = patch.deps
+  if (patch.day !== undefined) next.day = patch.day
+  if (patch.carried) next.slip = t.slip + 1
+  if (patch.status !== undefined && patch.status !== t.status) {
+    next.status = patch.status
+    if (patch.status === "done") {
+      next.doneOn = patch.today
+      if (!next.day || next.day < patch.today) next.day = patch.today
+    } else next.doneOn = null
+  }
+  return next as Task
+}
+
+export const useTaskActions = () => {
+  const qc = useQueryClient()
+  const today = useToday()
+
+  const patchMutation = useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: TaskUpdate }) => api((c) => c.tasks.update({ params: { id }, payload: patch })),
+    onMutate: async ({ id, patch }) => {
+      await qc.cancelQueries({ queryKey: keys.tasks })
+      const prev = qc.getQueryData<ReadonlyArray<Task>>(keys.tasks)
+      qc.setQueryData<ReadonlyArray<Task>>(keys.tasks, (list) => list?.map((t) => (t.id === id ? applyPatch(t, patch) : t)))
+      return { prev }
+    },
+    onError: (e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(keys.tasks, ctx.prev)
+      errorToast(e)
+    },
+    onSuccess: (task) => qc.setQueryData<ReadonlyArray<Task>>(keys.tasks, (list) => list?.map((t) => (t.id === task.id ? task : t))),
+    onSettled: (_d, _e, { patch }) => {
+      if (patch.status !== undefined || patch.deps !== undefined) void qc.invalidateQueries({ queryKey: keys.tasks })
+      void qc.invalidateQueries({ queryKey: ["note-tasks"] })
+    }
+  })
+
+  const createMutation = useMutation({
+    mutationFn: (input: Parameters<typeof createPayload>[0]) => api((c) => c.tasks.create({ payload: createPayload(input, today) })),
+    onSuccess: (task) => qc.setQueryData<ReadonlyArray<Task>>(keys.tasks, (list) => [...(list ?? []), task]),
+    onError: errorToast
+  })
+
+  const restoreMutation = useMutation({
+    mutationFn: (id: string) => api((c) => c.archive.restoreTask({ params: { id } })),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.tasks })
+      void qc.invalidateQueries({ queryKey: keys.archive })
+    },
+    onError: errorToast
+  })
+
+  const removeMutation = useMutation({
+    mutationFn: (id: string) => api((c) => c.tasks.remove({ params: { id } })),
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: keys.tasks })
+      const prev = qc.getQueryData<ReadonlyArray<Task>>(keys.tasks)
+      qc.setQueryData<ReadonlyArray<Task>>(keys.tasks, (list) => list?.filter((t) => t.id !== id).map((t) => ({ ...t, deps: t.deps.filter((d) => d !== id) }) as Task))
+      return { prev }
+    },
+    onError: (e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(keys.tasks, ctx.prev)
+      errorToast(e)
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: keys.tasks })
+      void qc.invalidateQueries({ queryKey: keys.archive })
+    }
+  })
+
+  const find = (id: string) => qc.getQueryData<ReadonlyArray<Task>>(keys.tasks)?.find((t) => t.id === id)
+
+  const patch = useCallback(
+    (id: string, p: Omit<TaskUpdate, "today">) => patchMutation.mutateAsync({ id, patch: { ...p, today } }),
+    [patchMutation, today]
+  )
+
+  const setStatus = useCallback(
+    (id: string, status: TaskStatus) => {
+      const t = find(id)
+      if (!t || t.status === status) return
+      const before = { status: t.status, day: t.day }
+      void patch(id, { status }).then(() =>
+        toast(`${status === "done" ? "done" : status === "dropped" ? "dropped" : `→ ${status}`} · ${t.title}`, {
+          action: { label: "undo", onClick: () => void patch(id, before) }
+        })
+      )
+    },
+    [patch]
+  )
+
+  const toggleDone = useCallback(
+    (id: string) => {
+      const t = find(id)
+      if (!t) return
+      setStatus(id, t.status === "done" ? "todo" : "done")
+    },
+    [setStatus]
+  )
+
+  const cycle = useCallback(
+    (id: string) => {
+      const order: ReadonlyArray<TaskStatus> = ["todo", "doing", "blocked", "waiting"]
+      const t = find(id)
+      if (!t) return
+      const i = order.indexOf(t.status)
+      setStatus(id, order[(i + 1) % order.length]!)
+    },
+    [setStatus]
+  )
+
+  const setDay = useCallback(
+    (id: string, day: string | null, opts?: { carried?: boolean; quiet?: boolean }) => {
+      const t = find(id)
+      if (!t) return
+      const reopen = t.status === "dropped" ? { status: "todo" as const } : {}
+      void patch(id, { day, carried: opts?.carried, ...reopen })
+      if (!opts?.quiet) toast(`${relativeDay(day, today)} · ${t.title}`)
+    },
+    [patch, today]
+  )
+
+  const push = useCallback(
+    (id: string, dir: 1 | -1) => {
+      const t = find(id)
+      if (!t) return
+      if (dir > 0) setDay(id, addDays(t.day && t.day > today ? t.day : today, 1))
+      else setDay(id, t.day && t.day > today ? addDays(t.day, -1) : null)
+    },
+    [setDay, today]
+  )
+
+  const archive = useCallback(
+    (id: string) => {
+      const t = find(id)
+      void removeMutation.mutateAsync(id).then(() =>
+        toast(`archived · ${t?.title ?? "task"}`, { action: { label: "undo", onClick: () => restoreMutation.mutate(id) } })
+      )
+    },
+    [removeMutation, restoreMutation]
+  )
+
+  return {
+    today,
+    patch,
+    setStatus,
+    toggleDone,
+    cycle,
+    setDay,
+    push,
+    archive,
+    create: createMutation.mutateAsync,
+    find,
+    isOpen: (t: Task) => !isClosed(t.status)
+  }
+}
+
+const createPayload = (
+  input: { title: string; status?: TaskStatus; day?: string | null; tags?: ReadonlyArray<string>; people?: ReadonlyArray<string>; deps?: ReadonlyArray<string> },
+  today: string
+) => ({ ...input, today })
+
+export const useRollover = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (today: string) => api((c) => c.tasks.rollover({ payload: { today } })),
+    onSuccess: (r) => {
+      if (r.rolled > 0) {
+        void qc.invalidateQueries({ queryKey: keys.tasks })
+        toast(`carried ${r.rolled} unfinished task${r.rolled > 1 ? "s" : ""} into today`)
+      }
+    }
+  })
+}
+
+export const useSettings = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (carryMode: CarryMode) => api((c) => c.me.settings({ payload: { carryMode } })),
+    onSuccess: (me) => qc.setQueryData(keys.me, me),
+    onError: errorToast
+  })
+}
+
+export const useNoteActions = () => {
+  const qc = useQueryClient()
+  const setNote = (note: Note) =>
+    qc.setQueryData<ReadonlyArray<Note>>(keys.notes, (list) => {
+      if (!list) return [note]
+      return list.some((n) => n.id === note.id) ? list.map((n) => (n.id === note.id ? note : n)) : [note, ...list]
+    })
+  const refreshTasks = () => {
+    void qc.invalidateQueries({ queryKey: keys.tasks })
+    void qc.invalidateQueries({ queryKey: ["note-tasks"] })
+  }
+  return {
+    create: useMutation({
+      mutationFn: (input: NoteCreate) => api((c) => c.notes.create({ payload: input })),
+      onSuccess: (n) => {
+        setNote(n)
+        refreshTasks()
+      },
+      onError: errorToast
+    }),
+    update: useMutation({
+      mutationFn: ({ id, patch }: { id: string; patch: NoteUpdate }) => api((c) => c.notes.update({ params: { id }, payload: patch })),
+      onSuccess: (n, v) => {
+        setNote(n)
+        if (v.patch.text !== undefined || v.patch.date !== undefined) refreshTasks()
+      },
+      onError: errorToast
+    }),
+    archive: useMutation({
+      mutationFn: (id: string) => api((c) => c.notes.remove({ params: { id } })),
+      onSuccess: (_r, id) => {
+        const note = qc.getQueryData<ReadonlyArray<Note>>(keys.notes)?.find((n) => n.id === id)
+        qc.setQueryData<ReadonlyArray<Note>>(keys.notes, (list) => list?.filter((n) => n.id !== id))
+        refreshTasks()
+        void qc.invalidateQueries({ queryKey: keys.archive })
+        toast(`archived · ${note?.title || "untitled"}`, {
+          action: {
+            label: "undo",
+            onClick: () =>
+              void api((c) => c.archive.restoreNote({ params: { id } })).then((n) => {
+                setNote(n)
+                refreshTasks()
+                void qc.invalidateQueries({ queryKey: keys.archive })
+              }, errorToast)
+          }
+        })
+      },
+      onError: errorToast
+    }),
+    share: useMutation({
+      mutationFn: ({ id, email }: { id: string; email: string }) => api((c) => c.notes.share({ params: { id }, payload: { email } })),
+      onSuccess: setNote,
+      onError: errorToast
+    }),
+    unshare: useMutation({
+      mutationFn: ({ id, email }: { id: string; email: string }) => api((c) => c.notes.unshare({ params: { id }, payload: { email } })),
+      onSuccess: setNote,
+      onError: errorToast
+    }),
+    publicLink: useMutation({
+      mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => api((c) => c.notes.publicLink({ params: { id }, payload: { enabled } })),
+      onSuccess: setNote,
+      onError: errorToast
+    })
+  }
+}
+
+export const useViewActions = () => {
+  const qc = useQueryClient()
+  const setView = (view: SavedView) =>
+    qc.setQueryData<ReadonlyArray<SavedView>>(keys.views, (list) => {
+      if (!list) return [view]
+      return list.some((v) => v.id === view.id) ? list.map((v) => (v.id === view.id ? view : v)) : [...list, view]
+    })
+  return {
+    create: useMutation({
+      mutationFn: (input: ViewCreate) => api((c) => c.views.create({ payload: input })),
+      onSuccess: setView,
+      onError: errorToast
+    }),
+    update: useMutation({
+      mutationFn: ({ id, patch }: { id: string; patch: ViewUpdate }) => api((c) => c.views.update({ params: { id }, payload: patch })),
+      onSuccess: setView,
+      onError: errorToast
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) => api((c) => c.views.remove({ params: { id } })),
+      onSuccess: (_r, id) => qc.setQueryData<ReadonlyArray<SavedView>>(keys.views, (list) => list?.filter((v) => v.id !== id)),
+      onError: errorToast
+    }),
+    share: useMutation({
+      mutationFn: ({ id, email }: { id: string; email: string }) => api((c) => c.views.share({ params: { id }, payload: { email } })),
+      onSuccess: setView,
+      onError: errorToast
+    }),
+    unshare: useMutation({
+      mutationFn: ({ id, email }: { id: string; email: string }) => api((c) => c.views.unshare({ params: { id }, payload: { email } })),
+      onSuccess: setView,
+      onError: errorToast
+    }),
+    publicLink: useMutation({
+      mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => api((c) => c.views.publicLink({ params: { id }, payload: { enabled } })),
+      onSuccess: setView,
+      onError: errorToast
+    })
+  }
+}
+
+export const useArchiveActions = () => {
+  const qc = useQueryClient()
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: keys.archive })
+    void qc.invalidateQueries({ queryKey: keys.tasks })
+    void qc.invalidateQueries({ queryKey: keys.notes })
+  }
+  const drop = (kind: "tasks" | "notes", id: string) =>
+    qc.setQueryData<{ tasks: ReadonlyArray<Task>; notes: ReadonlyArray<Note> }>(keys.archive, (a) =>
+      a ? ({ ...a, [kind]: (a[kind] as ReadonlyArray<{ id: string }>).filter((x) => x.id !== id) } as typeof a) : a
+    )
+  return {
+    restoreTask: useMutation({
+      mutationFn: (id: string) => api((c) => c.archive.restoreTask({ params: { id } })),
+      onMutate: (id) => drop("tasks", id),
+      onSuccess: (t) => toast(`restored · ${t.title}`),
+      onError: errorToast,
+      onSettled: refresh
+    }),
+    purgeTask: useMutation({
+      mutationFn: (id: string) => api((c) => c.archive.purgeTask({ params: { id } })),
+      onMutate: (id) => drop("tasks", id),
+      onError: errorToast,
+      onSettled: refresh
+    }),
+    restoreNote: useMutation({
+      mutationFn: (id: string) => api((c) => c.archive.restoreNote({ params: { id } })),
+      onMutate: (id) => drop("notes", id),
+      onSuccess: (n) => toast(`restored · ${n.title || "untitled"}`),
+      onError: errorToast,
+      onSettled: refresh
+    }),
+    purgeNote: useMutation({
+      mutationFn: (id: string) => api((c) => c.archive.purgeNote({ params: { id } })),
+      onMutate: (id) => drop("notes", id),
+      onError: errorToast,
+      onSettled: refresh
+    }),
+    empty: useMutation({
+      mutationFn: () => api((c) => c.archive.empty()),
+      onSuccess: () => toast("archive emptied"),
+      onError: errorToast,
+      onSettled: refresh
+    })
+  }
+}
