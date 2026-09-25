@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Kbd } from "@/components/ui/kbd"
-import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DropZone } from "@/components/app/DropZone"
 import { TaskCard } from "@/components/app/TaskCard"
@@ -45,7 +44,6 @@ export function TodayView() {
 
   if (isPending) return <LoadingColumns />
 
-  const planned = todayOpen.length + todayDone.length
   // Inbox and upcoming recede so today leads, and come back while they hold the selection, the pointer or focus.
   const inInbox = inbox.some((t) => t.id === selected)
   const inUpcoming = !inInbox && vis.some((t) => t.id === selected && t.day !== null && t.day > today)
@@ -74,7 +72,7 @@ export function TodayView() {
       <DropZone
         onDropTask={(id) => actions.setDay(id, today)}
         data-col="today"
-        className="order-1 rounded-lg border border-primary/25 bg-card p-3 md:order-2 md:col-span-2 lg:col-span-1"
+        className="order-1 rounded-lg border border-border bg-card/40 p-3 md:order-2 md:col-span-2 lg:col-span-1"
         aria-label="today"
       >
         <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -85,7 +83,6 @@ export function TodayView() {
           <span className="ml-auto text-[0.85rem] text-muted-foreground">
             {todayOpen.length} open · {todayDone.length} done
           </span>
-          <Progress value={planned > 0 ? (todayDone.length / planned) * 100 : 0} aria-label="done today" className="mt-1.5 h-1 bg-border/70" />
         </div>
 
         {tray && slipped.length > 0 && (
