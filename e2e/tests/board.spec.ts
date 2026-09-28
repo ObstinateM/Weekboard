@@ -36,3 +36,12 @@ test("enters and leaves present mode", async ({ app: page }) => {
   await page.keyboard.press("Escape")
   await expect(page.getByRole("heading", { name: /where things stand/ })).toBeHidden()
 })
+
+test("keeps the sidebar collapsed across a reload", async ({ app: page }) => {
+  const sidebar = page.locator('[data-slot="sidebar"][data-state]')
+  await expect(sidebar).toHaveAttribute("data-state", "expanded")
+  await page.getByRole("button", { name: "Toggle Sidebar" }).first().click()
+  await expect(sidebar).toHaveAttribute("data-state", "collapsed")
+  await page.reload()
+  await expect(sidebar).toHaveAttribute("data-state", "collapsed")
+})
