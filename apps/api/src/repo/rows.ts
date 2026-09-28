@@ -1,5 +1,5 @@
 import { Predicate } from "effect"
-import { Share, Task, type TaskStatus } from "@weekboard/domain"
+import { Share, Task, TaskEvent, type TaskEventKind, type TaskStatus } from "@weekboard/domain"
 
 export type Row = Record<string, unknown>
 
@@ -41,6 +41,20 @@ export const toTask = (r: Row, opts?: { readonly redactNotes?: boolean }): Task 
     archivedAt: strOrNull(r.archivedAt),
     createdAt: str(r.createdAt),
     updatedAt: str(r.updatedAt)
+  })
+
+export const EVENT_COLUMNS = `
+  e.task_id::text AS task_id, e.kind, e.day::text AS day, e.from_day::text AS from_day, e.to_day::text AS to_day,
+  to_json(e.created_at)#>>'{}' AS at`
+
+export const toEvent = (r: Row): TaskEvent =>
+  new TaskEvent({
+    taskId: str(r.taskId),
+    kind: str(r.kind) as TaskEventKind,
+    day: str(r.day),
+    fromDay: strOrNull(r.fromDay),
+    toDay: strOrNull(r.toDay),
+    at: str(r.at)
   })
 
 export const toShares = (v: unknown): Array<Share> =>

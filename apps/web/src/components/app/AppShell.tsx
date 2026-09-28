@@ -1,4 +1,4 @@
-import { Archive, CalendarCheck2, ChevronsUpDown, Eye, KanbanSquare, Keyboard, LogOut, Moon, NotebookPen, Plus, Search, Trash2, Users } from "lucide-react"
+import { Archive, CalendarCheck2, ChevronsUpDown, Eye, History, KanbanSquare, Keyboard, LogOut, Moon, NotebookPen, Plus, Search, Trash2, Users } from "lucide-react"
 import type { ReactNode } from "react"
 import { Link, useLocation } from "wouter"
 import { isClosed, relativeDay } from "@weekboard/domain"
@@ -55,6 +55,7 @@ import { toggleTheme } from "./theme"
 const NAV = [
   { href: "/", label: "today", icon: CalendarCheck2, keys: "g t" },
   { href: "/board", label: "board", icon: KanbanSquare, keys: "g b" },
+  { href: "/history", label: "history", icon: History, keys: "g h" },
   { href: "/notes", label: "notes", icon: NotebookPen, keys: "g n" },
   { href: "/archive", label: "archive", icon: Archive, keys: "g a" }
 ] as const

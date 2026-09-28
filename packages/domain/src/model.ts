@@ -162,6 +162,26 @@ export class Archive extends Schema.Class<Archive>("Archive")({
 
 export const ShareRequest = Schema.Struct({ email: Schema.String })
 export const PublicLinkRequest = Schema.Struct({ enabled: Schema.Boolean })
+export const TASK_EVENT_KINDS = ["done", "dropped", "reopened", "slipped"] as const
+export const TaskEventKind = Schema.Literals(TASK_EVENT_KINDS)
+export type TaskEventKind = typeof TaskEventKind.Type
+
+// "slipped" means an unfinished task left the past day it was planned for (fromDay), carried to toDay or the inbox.
+export class TaskEvent extends Schema.Class<TaskEvent>("TaskEvent")({
+  taskId: Schema.String,
+  kind: TaskEventKind,
+  day: DayKey,
+  fromDay: Schema.NullOr(DayKey),
+  toDay: Schema.NullOr(DayKey),
+  at: Schema.String
+}) {}
+
+export class History extends Schema.Class<History>("History")({
+  tasks: Schema.Array(Task),
+  events: Schema.Array(TaskEvent)
+}) {}
+
+export const HistoryQuery = Schema.Struct({ from: DayKey, to: DayKey })
 export const RolloverRequest = Schema.Struct({ today: DayKey })
 export const RolloverResult = Schema.Struct({ rolled: Schema.Int })
 export const SettingsUpdate = Schema.Struct({ carryMode: CarryMode })

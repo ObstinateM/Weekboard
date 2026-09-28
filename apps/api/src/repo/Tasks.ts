@@ -1,10 +1,25 @@
 import { Context, Effect, Layer, Option } from "effect"
 import { SqlClient } from "effect/unstable/sql"
-import { Invalid, isClosed, NotFound, type Task, type TaskCreate, type TaskStatus, type TaskUpdate } from "@weekboard/domain"
-import { type Row, TASK_COLUMNS, toTask } from "./rows"
+import {
+  diffDays,
+  History,
+  Invalid,
+  isClosed,
+  MAX_HISTORY_DAYS,
+  NotFound,
+  type Task,
+  type TaskCreate,
+  type TaskEvent,
+  type TaskEventKind,
+  type TaskStatus,
+  type TaskUpdate
+} from "@weekboard/domain"
+import { EVENT_COLUMNS, type Row, TASK_COLUMNS, toEvent, toTask } from "./rows"
 
 export class Tasks extends Context.Service<Tasks, {
   list(userId: string, opts?: { readonly redactNotes?: boolean }): Effect.Effect<ReadonlyArray<Task>>
+  history(userId: string, from: string, to: string): Effect.Effect<History, Invalid>
+  events(userId: string, id: string): Effect.Effect<ReadonlyArray<TaskEvent>, NotFound>
   get(userId: string, id: string): Effect.Effect<Task, NotFound>
   create(userId: string, input: TaskCreate): Effect.Effect<Task, Invalid>
   update(userId: string, id: string, patch: TaskUpdate): Effect.Effect<Task, NotFound | Invalid>
@@ -21,6 +36,7 @@ export class Tasks extends Context.Service<Tasks, {
     Effect.gen(function*() {
       const sql = yield* SqlClient.SqlClient
       const cols = sql.literal(TASK_COLUMNS)
+      const eventCols = sql.literal(EVENT_COLUMNS)
 
       const list = Effect.fn("Tasks.list")(function*(userId: string, opts?: { readonly redactNotes?: boolean }) {
         const rows = yield* sql<Row>`
@@ -30,6 +46,45 @@ export class Tasks extends Context.Service<Tasks, {
           ORDER BY t.created_at`
         return rows.map((r) => toTask(r, opts))
       }, Effect.orDie)
+
+      // Every task closed, planned, or left open in the range, however old (the list above forgets closed work
+      // after 45 days), with all of their events.
+      const history = Effect.fn("Tasks.history")(function*(userId: string, from: string, to: string) {
+        if (from > to) return yield* new Invalid({ message: "The range ends before it starts" })
+        if (diffDays(from, to) >= MAX_HISTORY_DAYS) return yield* new Invalid({ message: `Pick a range of at most ${MAX_HISTORY_DAYS} days` })
+        const rows = yield* sql<Row>`
+          SELECT ${cols} FROM tasks t LEFT JOIN notes n ON n.id = t.source_note_id
+          WHERE t.user_id = ${userId}::uuid AND t.archived_at IS NULL
+            AND (
+              t.done_on BETWEEN ${from}::date AND ${to}::date OR t.day BETWEEN ${from}::date AND ${to}::date
+              OR t.id IN (
+                SELECT task_id FROM task_events WHERE user_id = ${userId}::uuid
+                  AND (day BETWEEN ${from}::date AND ${to}::date OR from_day BETWEEN ${from}::date AND ${to}::date)
+              )
+            )
+          ORDER BY t.done_on NULLS LAST, t.updated_at`.pipe(Effect.orDie)
+        const tasks = rows.map((r) => toTask(r))
+        const events = tasks.length === 0
+          ? []
+          : yield* sql<Row>`SELECT ${eventCols} FROM task_events e WHERE e.task_id IN ${sql.in(tasks.map((t) => t.id))} ORDER BY e.id`.pipe(
+            Effect.map((r) => r.map(toEvent)),
+            Effect.orDie
+          )
+        return new History({ tasks, events })
+      })
+
+      const events = Effect.fn("Tasks.events")(function*(userId: string, id: string) {
+        const task = yield* get(userId, id)
+        const rows = yield* sql<Row>`SELECT ${eventCols} FROM task_events e WHERE e.task_id = ${task.id}::uuid ORDER BY e.id`.pipe(Effect.orDie)
+        return rows.map(toEvent)
+      })
+
+      const record = (userId: string, id: string, today: string, list: ReadonlyArray<{ kind: TaskEventKind; from?: string | null; to?: string | null }>) =>
+        list.length === 0
+          ? Effect.void
+          : sql`INSERT INTO task_events ${sql.insert(list.map((e) => ({ task_id: id, user_id: userId, kind: e.kind, day: today, from_day: e.from ?? null, to_day: e.to ?? null })))}`.pipe(
+            Effect.asVoid
+          )
 
       const find = (userId: string, id: string) =>
         sql<Row>`
@@ -110,6 +165,7 @@ export class Tasks extends Context.Service<Tasks, {
             ${input.notes ?? ""}, ${done ? input.today : null}::date
           ) RETURNING id::text AS id`.pipe(Effect.orDie)
         const id = String(rows[0]!.id)
+        if (done) yield* record(userId, id, input.today, [{ kind: "done" }]).pipe(Effect.orDie)
         if (deps.length > 0) yield* setDeps(userId, id, deps)
         return yield* get(userId, id).pipe(Effect.orDie)
       })
@@ -125,7 +181,10 @@ export class Tasks extends Context.Service<Tasks, {
           yield* setDeps(userId, id, patch.deps)
           if (patch.status === undefined && status === "todo" && (yield* openDepCount(patch.deps)) > 0) status = "blocked"
         }
+        const events: Array<{ kind: TaskEventKind; from?: string | null; to?: string | null }> = []
         if (status !== current.status) {
+          if (status === "done" || status === "dropped") events.push({ kind: status })
+          else if (isClosed(current.status)) events.push({ kind: "reopened" })
           if (status === "done") {
             doneOn = patch.today
             prevStatus = current.status
@@ -135,7 +194,11 @@ export class Tasks extends Context.Service<Tasks, {
           }
           if (status !== "dropped" && current.status === "dropped" && day && day < patch.today) day = patch.today
         }
-        yield* sql`
+        // Unfinished work leaving a day that is already over, including by being finished late.
+        if (!isClosed(current.status) && current.day && current.day < patch.today && day !== current.day) {
+          events.unshift({ kind: "slipped", from: current.day, to: day })
+        }
+        yield* sql.withTransaction(Effect.andThen(sql`
           UPDATE tasks SET
             title = COALESCE(${patch.title?.trim() ?? null}::text, title),
             notes = COALESCE(${patch.notes ?? null}::text, notes),
@@ -147,7 +210,7 @@ export class Tasks extends Context.Service<Tasks, {
             done_on = ${doneOn}::date,
             slip = slip + ${patch.carried ? 1 : 0},
             updated_at = now()
-          WHERE id = ${id}::uuid AND user_id = ${userId}::uuid`.pipe(Effect.orDie)
+          WHERE id = ${id}::uuid AND user_id = ${userId}::uuid`, record(userId, id, patch.today, events))).pipe(Effect.orDie)
         if (isClosed(status) && !isClosed(current.status)) yield* unblockDependents(id)
         return yield* get(userId, id).pipe(Effect.orDie)
       })
@@ -192,10 +255,13 @@ export class Tasks extends Context.Service<Tasks, {
       }, Effect.orDie)
 
       const rollover = Effect.fn("Tasks.rollover")(function*(userId: string, today: string) {
-        const rows = yield* sql<Row>`
+        const rows = yield* sql.withTransaction(Effect.andThen(sql`
+          INSERT INTO task_events (task_id, user_id, kind, day, from_day, to_day)
+          SELECT id, user_id, 'slipped', ${today}::date, day, ${today}::date FROM tasks
+          WHERE user_id = ${userId}::uuid AND archived_at IS NULL AND day < ${today}::date AND status NOT IN ('done', 'dropped')`, sql<Row>`
           UPDATE tasks SET day = ${today}::date, slip = slip + 1, updated_at = now()
           WHERE user_id = ${userId}::uuid AND archived_at IS NULL AND day < ${today}::date AND status NOT IN ('done', 'dropped')
-          RETURNING id`
+          RETURNING id`))
         return rows.length
       }, Effect.orDie)
 
@@ -207,7 +273,7 @@ export class Tasks extends Context.Service<Tasks, {
         return rows.map((r) => toTask(r, opts))
       }, Effect.orDie)
 
-      return Tasks.of({ list, get, create, update, remove, archived, restore, purge, purgeAll, rollover, forNote })
+      return Tasks.of({ list, history, events, get, create, update, remove, archived, restore, purge, purgeAll, rollover, forNote })
     })
   )
 }

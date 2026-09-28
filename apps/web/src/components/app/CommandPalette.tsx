@@ -47,6 +47,9 @@ export function CommandPalette({ onNewNote }: { onNewNote: () => void }) {
           <CommandItem onSelect={() => run(() => navigate("/board"))}>
             board <Keys combo="g b" className="ml-auto" />
           </CommandItem>
+          <CommandItem onSelect={() => run(() => navigate("/history"))}>
+            history <Keys combo="g h" className="ml-auto" />
+          </CommandItem>
           <CommandItem onSelect={() => run(() => navigate("/notes"))}>
             notes <Keys combo="g n" className="ml-auto" />
           </CommandItem>

@@ -11,7 +11,8 @@ const SECTIONS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, 
       ["left / right", ["h", "l"]],
       ["first / last", ["g g", "G"]],
       ["today · board · notes", ["g t", "g b", "g n"]],
-      ["archive", ["g a"]],
+      ["history · archive", ["g h", "g a"]],
+      ["previous / next period in history", ["[", "]"]],
       ["filter", ["/"]],
       ["command palette", [":", "⌘k"]]
     ]

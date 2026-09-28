@@ -13,6 +13,7 @@ A to-do list in a document fails at the same places every week: you copy yesterd
 - **A board you can group any way.** By project, person, status or day, with dependency arrows, a "blockers only" filter, saved views and a full-screen present mode for stand-ups.
 - **Built for the keyboard.** `h j k l` move between cards by their position on screen, one key sets a status or moves a day, and a command palette covers the rest. Everything also works with the mouse, including drag and drop.
 - **Shareable.** Share a note or a saved view with another account by email, or publish a read-only link that needs no account.
+- **Look back.** History steps through past days one at a time, or sums up a week, a month or any range: what got done each day on a calendar heatmap, which projects and people it went to, what was dropped or left open.
 - **Nothing is lost by accident.** Deleting archives. The archive is where you restore, or delete for good.
 
 <table>
@@ -84,7 +85,8 @@ docker compose exec postgres pg_dump -U weekboard weekboard > weekboard.sql
 | `n` | new meeting note |
 | `/` | filter: `#tag`, `@person`, `!status`, or words |
 | `:` or `⌘k` | command palette |
-| `g t` `g b` `g n` `g a` | today, board, notes, archive |
+| `g t` `g b` `g h` `g n` `g a` | today, board, history, notes, archive |
+| `[` `]` | previous / next day, week or month in history |
 | `v` · `H` · `p` | board: cycle grouping · hide done · present |
 | `?` | every shortcut |
 

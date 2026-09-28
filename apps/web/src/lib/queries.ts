@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useCallback, useMemo } from "react"
+import { useCallback, useEffect, useMemo, useReducer } from "react"
 import { toast } from "sonner"
 import {
   addDays,
   type CarryMode,
+  type History,
   isClosed,
   type Note,
   type NoteCreate,
@@ -26,7 +27,10 @@ export const keys = {
   views: ["views"] as const,
   noteTasks: (id: string) => ["note-tasks", id] as const,
   board: (id: string) => ["board", id] as const,
-  archive: ["archive"] as const
+  archive: ["archive"] as const,
+  history: (from: string, to: string) => ["history", from, to] as const,
+  histories: ["history"] as const,
+  taskEvents: (id: string) => ["task-events", id] as const
 }
 
 export const useMe = () => useQuery({ queryKey: keys.me, queryFn: () => api((c) => c.me.get()), retry: false, staleTime: 60_000 })
@@ -36,6 +40,29 @@ export const useViews = () => useQuery({ queryKey: keys.views, queryFn: () => ap
 export const useNoteTasks = (id: string | null, enabled: boolean) =>
   useQuery({ queryKey: keys.noteTasks(id ?? ""), queryFn: () => api((c) => c.notes.tasks({ params: { id: id! } })), enabled: enabled && !!id })
 export const useArchive = () => useQuery({ queryKey: keys.archive, queryFn: () => api((c) => c.archive.list()) })
+export const useHistory = (from: string, to: string) =>
+  useQuery({ queryKey: keys.history(from, to), queryFn: () => api((c) => c.tasks.history({ query: { from, to } })), placeholderData: (prev) => prev })
+
+export const useTaskEvents = (id: string) => useQuery({ queryKey: keys.taskEvents(id), queryFn: () => api((c) => c.tasks.events({ params: { id } })) })
+
+const historyTasks = (qc: ReturnType<typeof useQueryClient>) =>
+  qc.getQueriesData<History>({ queryKey: keys.histories }).flatMap(([, h]) => h?.tasks ?? [])
+
+const mapHistories = (qc: ReturnType<typeof useQueryClient>, f: (tasks: ReadonlyArray<Task>) => ReadonlyArray<Task>) =>
+  qc.setQueriesData<History>({ queryKey: keys.histories }, (h) => (h ? ({ ...h, tasks: f(h.tasks) } as History) : h))
+
+// The live task list plus whatever history pages are loaded, so tasks closed long ago can still be opened and edited.
+export const useTaskPool = () => {
+  const qc = useQueryClient()
+  const { data: tasks = [] } = useTasks()
+  const [version, bump] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => qc.getQueryCache().subscribe((e) => e.query.queryKey[0] === "history" && e.type === "updated" && bump()), [qc])
+  return useMemo(() => {
+    const ids = new Set(tasks.map((t) => t.id))
+    return [...tasks, ...historyTasks(qc).filter((t) => !ids.has(t.id) && ids.add(t.id))]
+  }, [tasks, qc, version])
+}
+
 export const useSharedBoard = (id: string | null) =>
   useQuery({ queryKey: keys.board(id ?? ""), queryFn: () => api((c) => c.views.board({ params: { id: id! } })), enabled: !!id })
 
@@ -89,6 +116,7 @@ export const useTaskActions = () => {
       await qc.cancelQueries({ queryKey: keys.tasks })
       const prev = qc.getQueryData<ReadonlyArray<Task>>(keys.tasks)
       qc.setQueryData<ReadonlyArray<Task>>(keys.tasks, (list) => list?.map((t) => (t.id === id ? applyPatch(t, patch) : t)))
+      mapHistories(qc, (list) => list.map((t) => (t.id === id ? applyPatch(t, patch) : t)))
       return { prev }
     },
     onError: (e, _v, ctx) => {
@@ -99,12 +127,17 @@ export const useTaskActions = () => {
     onSettled: (_d, _e, { patch }) => {
       if (patch.status !== undefined || patch.deps !== undefined) void qc.invalidateQueries({ queryKey: keys.tasks })
       void qc.invalidateQueries({ queryKey: ["note-tasks"] })
+      void qc.invalidateQueries({ queryKey: keys.histories })
+      void qc.invalidateQueries({ queryKey: ["task-events"] })
     }
   })
 
   const createMutation = useMutation({
     mutationFn: (input: Parameters<typeof createPayload>[0]) => api((c) => c.tasks.create({ payload: createPayload(input, today) })),
-    onSuccess: (task) => qc.setQueryData<ReadonlyArray<Task>>(keys.tasks, (list) => [...(list ?? []), task]),
+    onSuccess: (task) => {
+      qc.setQueryData<ReadonlyArray<Task>>(keys.tasks, (list) => [...(list ?? []), task])
+      void qc.invalidateQueries({ queryKey: keys.histories })
+    },
     onError: errorToast
   })
 
@@ -113,6 +146,7 @@ export const useTaskActions = () => {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: keys.tasks })
       void qc.invalidateQueries({ queryKey: keys.archive })
+      void qc.invalidateQueries({ queryKey: keys.histories })
     },
     onError: errorToast
   })
@@ -123,6 +157,7 @@ export const useTaskActions = () => {
       await qc.cancelQueries({ queryKey: keys.tasks })
       const prev = qc.getQueryData<ReadonlyArray<Task>>(keys.tasks)
       qc.setQueryData<ReadonlyArray<Task>>(keys.tasks, (list) => list?.filter((t) => t.id !== id).map((t) => ({ ...t, deps: t.deps.filter((d) => d !== id) }) as Task))
+      mapHistories(qc, (list) => list.filter((t) => t.id !== id))
       return { prev }
     },
     onError: (e, _v, ctx) => {
@@ -132,10 +167,12 @@ export const useTaskActions = () => {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: keys.tasks })
       void qc.invalidateQueries({ queryKey: keys.archive })
+      void qc.invalidateQueries({ queryKey: keys.histories })
     }
   })
 
-  const find = (id: string) => qc.getQueryData<ReadonlyArray<Task>>(keys.tasks)?.find((t) => t.id === id)
+  const find = (id: string) =>
+    qc.getQueryData<ReadonlyArray<Task>>(keys.tasks)?.find((t) => t.id === id) ?? historyTasks(qc).find((t) => t.id === id)
 
   const patch = useCallback(
     (id: string, p: Omit<TaskUpdate, "today">) => patchMutation.mutateAsync({ id, patch: { ...p, today } }),
@@ -234,6 +271,7 @@ export const useRollover = () => {
     onSuccess: (r) => {
       if (r.rolled > 0) {
         void qc.invalidateQueries({ queryKey: keys.tasks })
+        void qc.invalidateQueries({ queryKey: keys.histories })
         toast(`carried ${r.rolled} unfinished task${r.rolled > 1 ? "s" : ""} into today`)
       }
     }
@@ -360,6 +398,7 @@ export const useViewActions = () => {
 export const useArchiveActions = () => {
   const qc = useQueryClient()
   const refresh = () => {
+    void qc.invalidateQueries({ queryKey: keys.histories })
     void qc.invalidateQueries({ queryKey: keys.archive })
     void qc.invalidateQueries({ queryKey: keys.tasks })
     void qc.invalidateQueries({ queryKey: keys.notes })

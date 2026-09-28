@@ -1,6 +1,6 @@
 import { Archive, CalendarDays, X } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { addDays, fromDayKey, isClosed, relativeDay, shortDay, type Task, TASK_STATUSES, toDayKey } from "@weekboard/domain"
+import { addDays, fromDayKey, isClosed, relativeDay, shortDay, type Task, type TaskEvent, TASK_STATUSES, toDayKey } from "@weekboard/domain"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
@@ -12,7 +12,7 @@ import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { useKnownTokens, useTaskActions, useTasks } from "@/lib/queries"
+import { useKnownTokens, useTaskActions, useTaskEvents, useTaskPool } from "@/lib/queries"
 import { useUi } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { STATUS_META, StatusGlyph } from "./status"
@@ -22,7 +22,7 @@ import { TokenField } from "./TokenField"
 export function TaskSheet() {
   const openId = useUi((s) => s.openTask)
   const open = useUi((s) => s.open)
-  const { data: tasks = [] } = useTasks()
+  const tasks = useTaskPool()
   const task = tasks.find((t) => t.id === openId)
   return (
     <Sheet open={!!task} onOpenChange={(o) => !o && open(null)} modal>
@@ -279,11 +279,7 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
         </Field>
 
         <Separator />
-        <div className="flex flex-col gap-0.5 text-[0.85rem] text-muted-foreground">
-          <span>created {shortDay(toDayKey(new Date(task.createdAt)))}</span>
-          {task.slip > 0 && <span className="text-st-waiting">carried over {task.slip}× without being done</span>}
-          {task.doneOn && <span className="text-st-done">done {shortDay(task.doneOn)}</span>}
-        </div>
+        <Activity task={task} />
 
         <div className="flex items-center justify-between pb-2">
           <span className="text-[0.8rem] text-muted-foreground">
@@ -305,5 +301,35 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
       {/* Tag and people lists render here so the sheet's modal layer keeps them clickable. */}
       <div ref={setPopupRoot} />
     </>
+  )
+}
+
+const EVENT_TEXT: Record<TaskEvent["kind"], (e: TaskEvent) => string> = {
+  done: () => "done",
+  dropped: () => "dropped",
+  reopened: () => "reopened",
+  slipped: (e) => `left open on ${shortDay(e.fromDay!)}, moved to ${e.toDay ? shortDay(e.toDay) : "the inbox"}`
+}
+const EVENT_TONE: Record<TaskEvent["kind"], string> = { done: "text-st-done", dropped: "text-st-dropped", reopened: "", slipped: "text-st-waiting" }
+
+function Activity({ task }: { task: Task }) {
+  const { data: events = [] } = useTaskEvents(task.id)
+  return (
+    <section aria-label="activity" className="flex flex-col gap-1 text-[0.85rem] text-muted-foreground">
+      <h3 className="label">activity</h3>
+      <ol className="flex flex-col gap-0.5">
+        <li className="flex gap-3">
+          <span className="w-[9ch] shrink-0 tabular-nums">{shortDay(toDayKey(new Date(task.createdAt))).slice(4)}</span>
+          <span>created</span>
+        </li>
+        {events.map((e, i) => (
+          <li key={i} className="flex gap-3">
+            <span className="w-[9ch] shrink-0 tabular-nums">{shortDay(e.day).slice(4)}</span>
+            <span className={EVENT_TONE[e.kind]}>{EVENT_TEXT[e.kind](e)}</span>
+          </li>
+        ))}
+      </ol>
+      {task.slip > 0 && <span className="text-st-waiting">carried over {task.slip}× without being done</span>}
+    </section>
   )
 }

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react"
 import { useLocation } from "wouter"
-import { GROUP_BYS, TASK_STATUSES } from "@weekboard/domain"
+import { GROUP_BYS, shiftPeriod, TASK_STATUSES } from "@weekboard/domain"
 import { useTaskActions } from "@/lib/queries"
+import { historyHref, periodFromSearch } from "@/lib/period"
 import { firstCard, keepCursor, move, reveal } from "@/lib/spatial"
 import { useUi } from "@/lib/store"
 
@@ -70,6 +71,7 @@ export function useKeyboard({ onNewNote }: { onNewNote: () => void }) {
         else if (key === "b") navigate("/board")
         else if (key === "n") navigate("/notes")
         else if (key === "a") navigate("/archive")
+        else if (key === "h") navigate("/history")
         e.preventDefault()
         return
       }
@@ -201,6 +203,11 @@ export function useKeyboard({ onNewNote }: { onNewNote: () => void }) {
           break
         case "p":
           if (onBoard) ui.setPresent(!ui.present)
+          break
+        case "[":
+        case "]":
+          if (!location.startsWith("/history")) return
+          navigate(historyHref(shiftPeriod(periodFromSearch(window.location.search, actions.today), key === "]" ? 1 : -1)))
           break
         default:
           return

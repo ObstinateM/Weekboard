@@ -4,6 +4,8 @@ import {
   Archive,
   AuthOptions,
   Forbidden,
+  History,
+  HistoryQuery,
   Invalid,
   Me,
   Note,
@@ -20,6 +22,7 @@ import {
   ShareRequest,
   Task,
   TaskCreate,
+  TaskEvent,
   TaskUpdate,
   ViewCreate,
   ViewUpdate
@@ -57,6 +60,8 @@ export class MeApi extends HttpApiGroup.make("me")
 export class TasksApi extends HttpApiGroup.make("tasks")
   .add(
     HttpApiEndpoint.get("list", "/", { success: Schema.Array(Task) }),
+    HttpApiEndpoint.get("history", "/history", { query: HistoryQuery, success: History, error: Invalid }),
+    HttpApiEndpoint.get("events", "/:id/events", { params: id, success: Schema.Array(TaskEvent), error: NotFound }),
     HttpApiEndpoint.post("create", "/", { payload: TaskCreate, success: Task, error: Invalid }),
     HttpApiEndpoint.patch("update", "/:id", { params: id, payload: TaskUpdate, success: Task, error: [NotFound, Invalid] }),
     HttpApiEndpoint.delete("remove", "/:id", { params: id, success: HttpApiSchema.NoContent, error: NotFound }),

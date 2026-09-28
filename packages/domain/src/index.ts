@@ -1,4 +1,5 @@
 export * from "./api"
 export * from "./days"
+export * from "./history"
 export * from "./model"
 export * from "./parse"

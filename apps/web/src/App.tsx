@@ -8,6 +8,7 @@ import { useMe, useRollover } from "@/lib/queries"
 import { useToday } from "@/lib/today"
 import { ArchiveView } from "@/views/ArchiveView"
 import { BoardView, SharedBoardView } from "@/views/BoardView"
+import { HistoryView } from "@/views/HistoryView"
 import { LoginView } from "@/views/LoginView"
 import { NotesView } from "@/views/NotesView"
 import { PublicBoardView, PublicNoteView } from "@/views/PublicViews"
@@ -64,6 +65,7 @@ function Authenticated() {
         <Route path="/" component={TodayView} />
         <Route path="/board" component={BoardView} />
         <Route path="/board/shared/:id" component={SharedBoardView} />
+        <Route path="/history" component={HistoryView} />
         <Route path="/notes" component={NotesView} />
         <Route path="/notes/:id" component={NotesView} />
         <Route path="/archive" component={ArchiveView} />

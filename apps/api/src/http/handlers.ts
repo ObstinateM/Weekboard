@@ -29,6 +29,8 @@ export const TasksHandlers = HttpApiBuilder.group(
     const tasks = yield* Tasks
     return handlers
       .handle("list", () => CurrentUser.pipe(Effect.flatMap((u) => tasks.list(u.id))))
+      .handle("history", ({ query }) => CurrentUser.pipe(Effect.flatMap((u) => tasks.history(u.id, query.from, query.to))))
+      .handle("events", ({ params }) => CurrentUser.pipe(Effect.flatMap((u) => tasks.events(u.id, params.id))))
       .handle("create", ({ payload }) => CurrentUser.pipe(Effect.flatMap((u) => tasks.create(u.id, payload))))
       .handle("update", ({ params, payload }) => CurrentUser.pipe(Effect.flatMap((u) => tasks.update(u.id, params.id, payload))))
       .handle("remove", ({ params }) => CurrentUser.pipe(Effect.flatMap((u) => tasks.remove(u.id, params.id))))

@@ -105,5 +105,25 @@ export const migrations = {
     const sql = yield* SqlClient.SqlClient
     yield* sql`ALTER TABLE users ADD COLUMN password_hash text`
     yield* sql`CREATE UNIQUE INDEX users_password_email_idx ON users (lower(email)) WHERE password_hash IS NOT NULL`
+  }),
+  "0004_task_events": Effect.gen(function*() {
+    const sql = yield* SqlClient.SqlClient
+    yield* sql`
+      CREATE TABLE task_events (
+        id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        task_id uuid NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+        user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        kind text NOT NULL,
+        day date NOT NULL,
+        from_day date,
+        to_day date,
+        created_at timestamptz NOT NULL DEFAULT now()
+      )`
+    yield* sql`CREATE INDEX task_events_task_idx ON task_events (task_id)`
+    yield* sql`CREATE INDEX task_events_day_idx ON task_events (user_id, day)`
+    yield* sql`CREATE INDEX task_events_from_day_idx ON task_events (user_id, from_day)`
+    yield* sql`
+      INSERT INTO task_events (task_id, user_id, kind, day, created_at)
+      SELECT id, user_id, 'done', done_on, updated_at FROM tasks WHERE status = 'done' AND done_on IS NOT NULL`
   })
 }
