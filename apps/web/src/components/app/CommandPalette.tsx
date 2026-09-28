@@ -23,6 +23,8 @@ export function CommandPalette({ onNewNote }: { onNewNote: () => void }) {
   const capture = useUi((s) => s.capture)
   const openTask = useUi((s) => s.open)
   const setBoard = useUi((s) => s.setBoard)
+  const vim = useUi((s) => s.vim)
+  const setVim = useUi((s) => s.setVim)
   const [, navigate] = useLocation()
   const { data: tasks = [] } = useTasks()
   const { data: notes = [] } = useNotes()
@@ -65,6 +67,7 @@ export function CommandPalette({ onNewNote }: { onNewNote: () => void }) {
             new meeting note <Keys combo="n" className="ml-auto" />
           </CommandItem>
           <CommandItem onSelect={() => run(toggleTheme)}>switch light / dark</CommandItem>
+          <CommandItem onSelect={() => run(() => setVim(!vim))}>vim keys in notes: turn {vim ? "off" : "on"}</CommandItem>
           {me && (
             <CommandItem onSelect={() => run(() => settings.mutate(me.carryMode === "auto" ? "tray" : "auto"))}>
               unfinished tasks: {me.carryMode === "auto" ? "use a triage tray" : "roll into today"}

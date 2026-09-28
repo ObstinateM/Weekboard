@@ -39,6 +39,15 @@ const SECTIONS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, 
     ]
   ],
   [
+    "note text, with vim keys on (account menu)",
+    [
+      ["insert · visual · line", ["i", "v", "V"]],
+      ["operators, counts, text objects", ["d 5 j", "c i w"]],
+      ["system clipboard", ["\" + y", "\" + p"]],
+      ["normal mode, then leave", ["esc", "esc"]]
+    ]
+  ],
+  [
     "board",
     [
       ["cycle grouping", ["v"]],

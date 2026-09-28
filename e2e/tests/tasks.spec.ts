@@ -164,6 +164,6 @@ for (const [how, close] of [
     await expect(card(page, "Quick notes").getByLabel("has notes")).toBeVisible()
     await page.reload()
     await card(page, "Quick notes").dblclick()
-    await expect(page.getByRole("dialog").getByLabel("notes")).toHaveValue("typed and gone")
+    await expect(page.getByRole("dialog").getByLabel("notes")).toHaveText("typed and gone")
   })
 }

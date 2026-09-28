@@ -10,7 +10,6 @@ import { Kbd } from "@/components/ui/kbd"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useKnownTokens, useTaskActions, useTaskEvents, useTaskPool } from "@/lib/queries"
 import { useUi } from "@/lib/store"
@@ -18,6 +17,7 @@ import { cn } from "@/lib/utils"
 import { STATUS_META, StatusGlyph } from "./status"
 import { CodeText } from "./CodeText"
 import { TokenField } from "./TokenField"
+import { VimEditor } from "./VimEditor"
 
 export function TaskSheet() {
   const openId = useUi((s) => s.openTask)
@@ -268,13 +268,14 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
 
         <Field>
           <FieldLabel htmlFor="task-notes" className="label">notes</FieldLabel>
-          <Textarea
+          <VimEditor
             id="task-notes"
+            label="notes"
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            onChange={setNotes}
             onBlur={commitNotes}
             placeholder="context, links, what you tried…"
-            className="min-h-32 resize-y leading-relaxed"
+            className="flex min-h-32 w-full flex-col rounded-md border border-input px-3 py-2 text-base leading-relaxed shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 md:text-sm dark:bg-input/30 [&_.cm-editor]:flex-1"
           />
         </Field>
 

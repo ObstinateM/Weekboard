@@ -7,6 +7,7 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage, BreadcrumbS
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -75,6 +76,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const activeViewId = useUi((s) => s.activeViewId)
   const capture = useUi((s) => s.capture)
   const setOverlay = useUi((s) => s.setOverlay)
+  const vim = useUi((s) => s.vim)
+  const setVim = useUi((s) => s.setVim)
 
   const newNote = useNewNote()
 
@@ -201,6 +204,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                       </DropdownMenuRadioGroup>
                     </DropdownMenuSubContent>
                   </DropdownMenuSub>
+                  <DropdownMenuCheckboxItem checked={vim} onCheckedChange={setVim}>
+                    vim keys in notes
+                  </DropdownMenuCheckboxItem>
                   <DropdownMenuItem onSelect={toggleTheme}>
                     <Moon /> light / dark
                   </DropdownMenuItem>

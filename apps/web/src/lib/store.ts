@@ -15,6 +15,7 @@ interface UiState {
   activeViewId: string | null
   captureSeed: string
   flash: string | null
+  vim: boolean
   select: (id: string | null) => void
   open: (id: string | null) => void
   setOverlay: (o: Overlay) => void
@@ -23,6 +24,7 @@ interface UiState {
   setPresent: (p: boolean) => void
   capture: (seed?: string) => void
   setFlash: (id: string | null) => void
+  setVim: (vim: boolean) => void
 }
 
 const saved = (() => {
@@ -33,7 +35,7 @@ const saved = (() => {
   }
 })()
 
-const persist = (s: Pick<UiState, "groupBy" | "hideDone">) => {
+const persist = (s: Pick<UiState, "groupBy" | "hideDone" | "vim">) => {
   try {
     localStorage.setItem("wb-board", JSON.stringify(s))
   } catch {
@@ -53,15 +55,20 @@ export const useUi = create<UiState>((set, get) => ({
   activeViewId: null,
   captureSeed: "",
   flash: null,
+  vim: saved.vim ?? false,
   select: (id) => set({ selected: id, openTask: get().openTask && id ? id : get().openTask }),
   open: (id) => set({ openTask: id, selected: id ?? get().selected }),
   setOverlay: (overlay) => set({ overlay }),
   setFilter: (filter) => set({ filter }),
   setBoard: (p) => {
     set(p)
-    persist({ groupBy: get().groupBy, hideDone: get().hideDone })
+    persist({ groupBy: get().groupBy, hideDone: get().hideDone, vim: get().vim })
   },
   setPresent: (present) => set({ present }),
   capture: (seed = "") => set({ overlay: "capture", captureSeed: seed }),
-  setFlash: (flash) => set({ flash })
+  setFlash: (flash) => set({ flash }),
+  setVim: (vim) => {
+    set({ vim })
+    persist({ groupBy: get().groupBy, hideDone: get().hideDone, vim })
+  }
 }))

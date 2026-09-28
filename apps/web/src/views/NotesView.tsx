@@ -11,7 +11,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Spinner } from "@/components/ui/spinner"
-import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { NoteText, Tokens } from "@/components/app/NoteText"
 import { ShareDialog } from "@/components/app/ShareDialog"
@@ -23,6 +22,7 @@ import { useUi } from "@/lib/store"
 import { useToday } from "@/lib/today"
 import { cn } from "@/lib/utils"
 import { CodeText } from "@/components/app/CodeText"
+import { VimEditor, type VimEditorHandle } from "@/components/app/VimEditor"
 
 export function NotesView() {
   const { id } = useParams<{ id?: string }>()
@@ -130,7 +130,7 @@ function NoteEditor({ note }: { note: Note }) {
   const pending = useRef<{ title?: string; text?: string; time?: string }>({})
   const timer = useRef<number | undefined>(undefined)
   const titleRef = useRef<HTMLInputElement>(null)
-  const textRef = useRef<HTMLTextAreaElement>(null)
+  const textRef = useRef<VimEditorHandle>(null)
 
   const flush = () => {
     window.clearTimeout(timer.current)
@@ -253,18 +253,17 @@ function NoteEditor({ note }: { note: Note }) {
 
   const editor = note.canEdit ? (
     <div className="flex h-full flex-col">
-      <Textarea
+      <VimEditor
         ref={textRef}
+        label="notes"
         value={text}
-        onChange={(e) => {
-          setText(e.target.value)
-          queue({ text: e.target.value })
+        onChange={(v) => {
+          setText(v)
+          queue({ text: v })
         }}
         onBlur={flush}
-        spellCheck={false}
         placeholder={"attendees, context…\n\n! a decision\n> an action @who ^fri"}
-        className="flex-1 resize-none rounded-none border-none bg-transparent px-4 py-4 !text-[1.02rem] leading-relaxed shadow-none focus-visible:ring-0 sm:px-6 dark:bg-transparent"
-        aria-label="notes"
+        className="min-h-0 flex-1 text-[1.02rem] leading-relaxed [&_.cm-editor]:h-full [&_.cm-scroller]:px-4 [&_.cm-scroller]:py-4 sm:[&_.cm-scroller]:px-6 [&_.cm-vim-panel]:px-4 sm:[&_.cm-vim-panel]:px-6"
       />
       <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-border px-4 py-2 text-[0.8rem] text-muted-foreground sm:px-6">
         <span>
