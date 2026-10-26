@@ -39,3 +39,24 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # Tells Flux the tags changed instead of leaving it to the ten-minute scan.
+  # Best effort: if the call fails, the scan still picks the release up.
+  notify-flux:
+    name: notify flux
+    needs: image
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Call the Flux receiver
+        env:
+          URL: ${{ secrets.FLUX_WEBHOOK_URL }}
+          TOKEN: ${{ secrets.FLUX_WEBHOOK_TOKEN }}
+        run: |
+          body='{"ref":"${{ github.ref_name }}"}'
+          sig=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$TOKEN" | awk '{print $NF}')
+          curl -fsS --retry 3 -X POST "$URL" \
+            -H 'Content-Type: application/json' \
+            -H "X-Signature: sha256=$sig" \
+            -d "$body"
