@@ -99,8 +99,9 @@ const applyPatch = (t: Task, patch: TaskUpdate): Task => {
   if (patch.status !== undefined && patch.status !== t.status) {
     next.status = patch.status
     if (patch.status === "done") {
-      next.doneOn = patch.today
-      if (!next.day || next.day < patch.today) next.day = patch.today
+      const doneOn = patch.doneOn ?? patch.today
+      next.doneOn = doneOn
+      if (!next.day || next.day < doneOn || doneOn < patch.today) next.day = doneOn
     } else next.doneOn = null
   }
   return next as Task
@@ -180,17 +181,18 @@ export const useTaskActions = () => {
   )
 
   const setStatus = useCallback(
-    (id: string, status: TaskStatus) => {
+    // `doneOn` files a task ticked off late on the earlier day it was finished.
+    (id: string, status: TaskStatus, doneOn?: string) => {
       const t = find(id)
       if (!t || t.status === status) return
       const before = { status: t.status, day: t.day }
-      void patch(id, { status }).then(() =>
-        toast(`${status === "done" ? "done" : status === "dropped" ? "dropped" : `→ ${status}`} · ${t.title}`, {
-          action: { label: "undo", onClick: () => void patch(id, before) }
-        })
+      const late = status === "done" && doneOn !== undefined && doneOn < today
+      const label = late ? `done ${relativeDay(doneOn, today)}` : status === "done" || status === "dropped" ? status : `→ ${status}`
+      void patch(id, late ? { status, doneOn } : { status }).then(() =>
+        toast(`${label} · ${t.title}`, { action: { label: "undo", onClick: () => void patch(id, before) } })
       )
     },
-    [patch]
+    [patch, today]
   )
 
   const toggleDone = useCallback(

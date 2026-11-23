@@ -85,6 +85,20 @@ describe("summarize", () => {
     expect(s.leftOpen).toBe(1)
   })
 
+  it("does not count a day as left open once the task turns out to have been finished by then", () => {
+    const forgotten = t("done", "2026-09-23", "2026-09-23")
+    const s = summarize(
+      [forgotten],
+      [ev(forgotten.id, "slipped", "2026-09-23", "2026-09-22"), ev(forgotten.id, "slipped", "2026-09-24", "2026-09-23")],
+      [],
+      periodFor("week", today),
+      today
+    )
+    expect(s.days.get("2026-09-22")!.slipped).toEqual([forgotten])
+    expect(s.days.get("2026-09-23")).toMatchObject({ done: [forgotten], slipped: [] })
+    expect(s.leftOpen).toBe(1)
+  })
+
   it("files a drop on the day it happened, the latest one when dropped twice", () => {
     const dropped = t("dropped", "2026-09-10", null)
     const s = summarize(

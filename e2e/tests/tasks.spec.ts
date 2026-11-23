@@ -55,6 +55,39 @@ test("pushes a task to tomorrow with >", async ({ app: page }) => {
   await expect(page.locator('section[aria-label="upcoming"]')).toContainText("Push me")
 })
 
+test("ticks a carried-over task as done yesterday, from the card menu or with X", async ({ app: page }) => {
+  const d = new Date()
+  d.setDate(d.getDate() - 1)
+  const yesterday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+  for (const title of ["Forgot to tick this", "Forgot this one too"]) {
+    const r = await page.request.post("/api/tasks", { data: { today: yesterday, title, day: yesterday } })
+    expect(r.ok()).toBeTruthy()
+  }
+  await page.reload()
+  const open = page.locator('[data-col="today-open"]')
+  await expect(open).toContainText("Forgot to tick this")
+
+  await card(page, "Forgot to tick this").hover()
+  await card(page, "Forgot to tick this").getByRole("button", { name: "more actions" }).click()
+  await page.getByRole("menuitem", { name: /done yesterday/ }).click()
+  await expect(page.getByText("done yesterday · Forgot to tick this")).toBeVisible()
+  await expect(card(page, "Forgot to tick this")).toHaveCount(0)
+
+  await card(page, "Forgot this one too").click()
+  await page.keyboard.press("X")
+  await expect(card(page, "Forgot this one too")).toHaveCount(0)
+
+  await page.goto(`/history?unit=day&from=${yesterday}`)
+  const done = page.locator('[data-col="history-done"]')
+  await expect(done).toContainText("Forgot to tick this")
+  await expect(done).toContainText("Forgot this one too")
+  await expect(page.locator('[data-col="history-open"]')).toHaveCount(0)
+
+  await card(page, "Forgot to tick this").click()
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("region", { name: "activity" })).toContainText(/done, finished on \w+ \d\d \w+/)
+})
+
 test("completes tokens while typing and renders backticks as code", async ({ app: page }) => {
   await addTask(page, "Seed a tag #launchpad")
   await page.keyboard.press("c")

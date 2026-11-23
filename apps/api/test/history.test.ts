@@ -71,6 +71,20 @@ describe("history", () => {
     expect(h.events.filter((e) => e.kind === "slipped")).toHaveLength(3)
   })
 
+  it("logs a late tick with the day the work was finished, and puts the slip back when undone", async () => {
+    const t = await create("2026-08-03", { title: "Forgot to tick", day: "2026-08-03" })
+    await c.json("POST", "/api/tasks/rollover", { today: "2026-08-04" })
+    await patch("2026-08-04", t.id, { status: "done", doneOn: "2026-08-03" })
+    expect(await events(t.id)).toEqual([
+      { kind: "slipped", day: "2026-08-04", fromDay: "2026-08-03", toDay: "2026-08-04" },
+      { kind: "done", day: "2026-08-04", fromDay: null, toDay: "2026-08-03" }
+    ])
+    expect((await history("2026-08-03", "2026-08-03")).tasks).toMatchObject([{ title: "Forgot to tick", status: "done", doneOn: "2026-08-03", day: "2026-08-03" }])
+
+    const undone = await patch("2026-08-04", t.id, { status: "todo", day: "2026-08-04" })
+    expect(undone).toMatchObject({ status: "todo", day: "2026-08-04", doneOn: null, slip: 1 })
+  })
+
   it("keeps a task's events to its owner", async () => {
     const t = await create("2026-07-01", { title: "Mine", status: "done" })
     const other = await Client.signup(server.url)

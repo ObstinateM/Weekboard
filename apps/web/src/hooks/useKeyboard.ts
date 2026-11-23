@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react"
 import { useLocation } from "wouter"
-import { GROUP_BYS, shiftPeriod, TASK_STATUSES } from "@weekboard/domain"
+import { addDays, GROUP_BYS, shiftPeriod, TASK_STATUSES } from "@weekboard/domain"
 import { useTaskActions } from "@/lib/queries"
 import { historyHref, periodFromSearch } from "@/lib/period"
 import { firstCard, keepCursor, move, reveal } from "@/lib/spatial"
@@ -122,6 +122,10 @@ export function useKeyboard({ onNewNote }: { onNewNote: () => void }) {
         case "x":
           stay()
           if (sel) actions.toggleDone(sel)
+          break
+        case "X":
+          stay()
+          if (sel) actions.setStatus(sel, "done", addDays(actions.today, -1))
           break
         case "s":
           stay()

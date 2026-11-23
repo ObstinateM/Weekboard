@@ -64,6 +64,8 @@ export const TaskUpdate = Schema.Struct({
   notes: Schema.optional(Schema.String),
   deps: Schema.optional(Schema.Array(Schema.String)),
   carried: Schema.optional(Schema.Boolean),
+  // With status "done": the earlier day the work was really finished on, when it is only being ticked off now.
+  doneOn: Schema.optional(DayKey),
   today: DayKey
 })
 export type TaskUpdate = typeof TaskUpdate.Type
@@ -167,6 +169,7 @@ export const TaskEventKind = Schema.Literals(TASK_EVENT_KINDS)
 export type TaskEventKind = typeof TaskEventKind.Type
 
 // "slipped" means an unfinished task left the past day it was planned for (fromDay), carried to toDay or the inbox.
+// "done" carries a toDay only when the task was ticked off late, for the earlier day it was finished on.
 export class TaskEvent extends Schema.Class<TaskEvent>("TaskEvent")({
   taskId: Schema.String,
   kind: TaskEventKind,

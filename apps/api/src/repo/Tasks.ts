@@ -173,6 +173,7 @@ export class Tasks extends Context.Service<Tasks, {
       const update = Effect.fn("Tasks.update")(function*(userId: string, id: string, patch: TaskUpdate) {
         const current = yield* get(userId, id)
         if (patch.title !== undefined && !patch.title.trim()) return yield* new Invalid({ message: "A task needs a title" })
+        if (patch.doneOn !== undefined && patch.doneOn > patch.today) return yield* new Invalid({ message: "A task cannot be finished in the future" })
         let day = patch.day === undefined ? current.day : patch.day
         let status: TaskStatus = patch.status ?? current.status
         let doneOn = current.doneOn
@@ -183,16 +184,18 @@ export class Tasks extends Context.Service<Tasks, {
         }
         const events: Array<{ kind: TaskEventKind; from?: string | null; to?: string | null }> = []
         if (status !== current.status) {
-          if (status === "done" || status === "dropped") events.push({ kind: status })
-          else if (isClosed(current.status)) events.push({ kind: "reopened" })
           if (status === "done") {
-            doneOn = patch.today
+            doneOn = patch.doneOn ?? patch.today
             prevStatus = current.status
-            if (!day || day < patch.today) day = patch.today
+            // Finished on an earlier day: file it there, wherever it was planned.
+            if (!day || day < doneOn || doneOn < patch.today) day = doneOn
+            events.push({ kind: "done", to: doneOn < patch.today ? doneOn : null })
           } else {
+            if (status === "dropped") events.push({ kind: "dropped" })
+            else if (isClosed(current.status)) events.push({ kind: "reopened" })
             doneOn = null
+            if (status !== "dropped" && current.status === "dropped" && day && day < patch.today) day = patch.today
           }
-          if (status !== "dropped" && current.status === "dropped" && day && day < patch.today) day = patch.today
         }
         // Unfinished work leaving a day that is already over, including by being finished late.
         if (!isClosed(current.status) && current.day && current.day < patch.today && day !== current.day) {

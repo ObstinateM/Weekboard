@@ -306,7 +306,7 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
 }
 
 const EVENT_TEXT: Record<TaskEvent["kind"], (e: TaskEvent) => string> = {
-  done: () => "done",
+  done: (e) => (e.toDay ? `done, finished on ${shortDay(e.toDay)}` : "done"),
   dropped: () => "dropped",
   reopened: () => "reopened",
   slipped: (e) => `left open on ${shortDay(e.fromDay!)}, moved to ${e.toDay ? shortDay(e.toDay) : "the inbox"}`

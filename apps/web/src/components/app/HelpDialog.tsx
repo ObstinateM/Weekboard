@@ -22,6 +22,7 @@ const SECTIONS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, 
     [
       ["details", ["↵", "o"]],
       ["done / undo", ["x"]],
+      ["done yesterday", ["X"]],
       ["cycle status", ["s"]],
       ["set status", ["1", "…", "6"]],
       ["next day / previous day", [">", "<"]],

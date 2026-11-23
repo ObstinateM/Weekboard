@@ -10,6 +10,7 @@ import { Kbd } from "@/components/ui/kbd"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DropZone } from "@/components/app/DropZone"
 import { TaskCard } from "@/components/app/TaskCard"
+import { TaskMenuButton } from "@/components/app/TaskMenu"
 import { useNewNote } from "@/hooks/useNewNote"
 import { useMe, useNotes, useTaskActions, useTasks } from "@/lib/queries"
 import { useUi } from "@/lib/store"
@@ -111,6 +112,7 @@ export function TodayView() {
                       <Button size="xs" variant="ghost" onClick={() => actions.setStatus(t.id, "dropped")}>
                         drop
                       </Button>
+                      <TaskMenuButton task={t} className="ml-auto" />
                     </span>
                   </li>
                 ))}

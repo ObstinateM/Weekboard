@@ -32,6 +32,15 @@ describe("tasks", () => {
     expect(reopened.doneOn).toBeNull()
   })
 
+  it("files a task ticked off late on the earlier day it was finished", async () => {
+    const t = await create({ title: "Forgot to tick", day: today, tags: ["#work"] })
+    const done = await patch(t.id, { status: "done", doneOn: "2026-09-24" })
+    expect(done).toMatchObject({ status: "done", doneOn: "2026-09-24", day: "2026-09-24" })
+    const dropped = await create({ title: "Dropped, then done after all", day: "2026-09-22", status: "dropped" })
+    expect(await patch(dropped.id, { status: "done", doneOn: "2026-09-24" })).toMatchObject({ doneOn: "2026-09-24", day: "2026-09-24" })
+    expect((await c.raw("PATCH", `/api/tasks/${t.id}`, { today, status: "done", doneOn: "2026-09-26" })).status).toBe(400)
+  })
+
   it("blocks on open dependencies, unblocks when they close, refuses loops", async () => {
     const a = await create({ title: "Get keys" })
     const b = await create({ title: "Use keys", deps: [a.id] })

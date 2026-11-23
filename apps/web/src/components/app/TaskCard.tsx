@@ -1,30 +1,8 @@
 import { ArrowRight, CornerDownLeft, FileText } from "lucide-react"
 import type { DragEvent } from "react"
-import { addDays, isClosed, relativeDay, type Task, TASK_STATUSES, weekday } from "@weekboard/domain"
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuLabel,
-  ContextMenuRadioGroup,
-  ContextMenuRadioItem,
-  ContextMenuSeparator,
-  ContextMenuShortcut,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
-  ContextMenuTrigger
-} from "@/components/ui/context-menu"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger
-} from "@/components/ui/dropdown-menu"
+import { isClosed, relativeDay, type Task } from "@weekboard/domain"
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -33,8 +11,7 @@ import { useUi } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { STATUS_META, StatusGlyph } from "./status"
 import { CodeText } from "./CodeText"
-
-const STATUS_KEYS: Record<string, string> = { todo: "1", doing: "2", blocked: "3", waiting: "4", done: "5", dropped: "6" }
+import { TaskMenuButton, TaskMenuItems, TaskStatusItems } from "./TaskMenu"
 
 interface Props {
   task: Task
@@ -58,25 +35,12 @@ export function TaskCard({ task, all, showDay, showSource = true, readOnly, dim 
   const blocks = all.filter((t) => t.deps.includes(task.id) && !isClosed(t.status))
   const closed = isClosed(task.status)
   const slipped = !closed && task.slip > 0 && (!task.day || task.day <= today)
-  const nextMonday = addDays(today, ((8 - weekday(today)) % 7) || 7)
 
   const onDragStart = (e: DragEvent) => {
     e.dataTransfer.setData("text/task", task.id)
     e.dataTransfer.effectAllowed = "move"
     select(task.id)
   }
-
-  const statusItems = (Group: typeof DropdownMenuRadioGroup | typeof ContextMenuRadioGroup, Item: typeof DropdownMenuRadioItem | typeof ContextMenuRadioItem, Shortcut: typeof DropdownMenuShortcut) => (
-    <Group value={task.status} onValueChange={(v) => actions.setStatus(task.id, v as Task["status"])}>
-      {TASK_STATUSES.map((s) => (
-        <Item key={s} value={s} className="gap-2">
-          <StatusGlyph status={s} className="animate-none" />
-          <span className={cn(STATUS_META[s].text)}>{s}</span>
-          <Shortcut>{STATUS_KEYS[s]}</Shortcut>
-        </Item>
-      ))}
-    </Group>
-  )
 
   const body = (
     <div
@@ -122,7 +86,7 @@ export function TaskCard({ task, all, showDay, showSource = true, readOnly, dim 
           <DropdownMenuContent align="start" className="w-44" onCloseAutoFocus={(e) => e.preventDefault()}>
             <DropdownMenuLabel className="label">status</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {statusItems(DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuShortcut)}
+            <TaskStatusItems task={task} kit="dropdown" />
           </DropdownMenuContent>
         </DropdownMenu>
       )}
@@ -174,6 +138,7 @@ export function TaskCard({ task, all, showDay, showSource = true, readOnly, dim 
               details <Kbd>↵</Kbd>
             </TooltipContent>
           </Tooltip>
+          <TaskMenuButton task={task} />
         </div>
       )}
     </div>
@@ -187,30 +152,7 @@ export function TaskCard({ task, all, showDay, showSource = true, readOnly, dim 
         {body}
       </ContextMenuTrigger>
       <ContextMenuContent className="w-52">
-        <ContextMenuLabel className="label truncate">{task.title}</ContextMenuLabel>
-        <ContextMenuSeparator />
-        {statusItems(ContextMenuRadioGroup, ContextMenuRadioItem, ContextMenuShortcut)}
-        <ContextMenuSeparator />
-        <ContextMenuSub>
-          <ContextMenuSubTrigger>move to…</ContextMenuSubTrigger>
-          <ContextMenuSubContent className="w-44">
-            <ContextMenuItem onSelect={() => actions.setDay(task.id, today)}>
-              today <ContextMenuShortcut>t</ContextMenuShortcut>
-            </ContextMenuItem>
-            <ContextMenuItem onSelect={() => actions.setDay(task.id, addDays(today, 1))}>
-              tomorrow <ContextMenuShortcut>&gt;</ContextMenuShortcut>
-            </ContextMenuItem>
-            <ContextMenuItem onSelect={() => actions.setDay(task.id, nextMonday)}>next monday</ContextMenuItem>
-            <ContextMenuItem onSelect={() => actions.setDay(task.id, null)}>inbox</ContextMenuItem>
-          </ContextMenuSubContent>
-        </ContextMenuSub>
-        <ContextMenuItem onSelect={() => open(task.id)}>
-          details <ContextMenuShortcut>↵</ContextMenuShortcut>
-        </ContextMenuItem>
-        <ContextMenuSeparator />
-        <ContextMenuItem onSelect={() => actions.archive(task.id)}>
-          archive <ContextMenuShortcut>⌫</ContextMenuShortcut>
-        </ContextMenuItem>
+        <TaskMenuItems task={task} kit="context" />
       </ContextMenuContent>
     </ContextMenu>
   )

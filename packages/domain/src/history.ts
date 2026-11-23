@@ -112,8 +112,8 @@ export interface PeriodSummary<T, N> {
 const ranked = (counts: Map<string, number>) => [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
 
 // Done and dropped tasks count on the day they were closed, open ones on the day they are planned for, and a
-// task that slipped counts as left open on every past day it was planned for. Tasks dropped before events were
-// recorded fall back to their planned day.
+// task that slipped counts as left open on every past day it was planned for, short of the day it turns out
+// to have been finished on. Tasks dropped before events were recorded fall back to their planned day.
 export const summarize = <T extends HistoryTask, N extends HistoryNote>(
   tasks: ReadonlyArray<T>,
   events: ReadonlyArray<HistoryEvent>,
@@ -150,6 +150,8 @@ export const summarize = <T extends HistoryTask, N extends HistoryNote>(
     const rec = task ? days.get(e.fromDay!) : undefined
     // Already counted as still open there when the move was undone.
     if (!rec || rec.slipped.includes(task!) || rec.open.includes(task!)) continue
+    // Finished by that day after all, only ticked off later.
+    if (task!.status === "done" && task!.doneOn && task!.doneOn <= e.fromDay!) continue
     rec.slipped.push(task!)
     leftOpen.add(task!)
   }
