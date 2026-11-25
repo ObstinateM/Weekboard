@@ -76,6 +76,7 @@ export function CommandPalette({ onNewNote }: { onNewNote: () => void }) {
           <CommandItem onSelect={() => run(() => setOverlay("help"))}>
             keys <Keys combo="?" className="ml-auto" />
           </CommandItem>
+          <CommandItem onSelect={() => run(() => setOverlay("api-tokens"))}>api tokens for agents and scripts</CommandItem>
           <CommandItem onSelect={() => run(() => void logout())}>sign out</CommandItem>
         </CommandGroup>
         {views.length > 0 && (

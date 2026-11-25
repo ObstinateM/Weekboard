@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useReducer } from "react"
 import { toast } from "sonner"
 import {
   addDays,
+  type ApiToken,
   type CarryMode,
   type History,
   isClosed,
@@ -30,7 +31,8 @@ export const keys = {
   archive: ["archive"] as const,
   history: (from: string, to: string) => ["history", from, to] as const,
   histories: ["history"] as const,
-  taskEvents: (id: string) => ["task-events", id] as const
+  taskEvents: (id: string) => ["task-events", id] as const,
+  tokens: ["api-tokens"] as const
 }
 
 export const useMe = () => useQuery({ queryKey: keys.me, queryFn: () => api((c) => c.me.get()), retry: false, staleTime: 60_000 })
@@ -287,6 +289,24 @@ export const useSettings = () => {
     onSuccess: (me) => qc.setQueryData(keys.me, me),
     onError: errorToast
   })
+}
+
+export const useApiTokens = (enabled: boolean) =>
+  useQuery({ queryKey: keys.tokens, queryFn: () => api((c) => c.tokens.list()), enabled })
+
+export const useTokenActions = () => {
+  const qc = useQueryClient()
+  const create = useMutation({
+    mutationFn: (name: string) => api((c) => c.tokens.create({ payload: { name } })),
+    onSuccess: (created) => qc.setQueryData<ReadonlyArray<ApiToken>>(keys.tokens, (list) => [created.token, ...(list ?? [])]),
+    onError: errorToast
+  })
+  const revoke = useMutation({
+    mutationFn: (id: string) => api((c) => c.tokens.revoke({ params: { id } })),
+    onSuccess: (_, id) => qc.setQueryData<ReadonlyArray<ApiToken>>(keys.tokens, (list) => (list ?? []).filter((t) => t.id !== id)),
+    onError: errorToast
+  })
+  return { create, revoke }
 }
 
 export const useNoteActions = () => {

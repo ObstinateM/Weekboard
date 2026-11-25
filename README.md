@@ -49,6 +49,7 @@ Put it behind a reverse proxy that terminates TLS for anything beyond your own m
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | — | Credentials of a confidential client at that provider |
 | `OIDC_DISPLAY_NAME` | `single sign-on` | Label of the sign-in button ("continue with …") |
 | `PORT` | `3000` | Port the server listens on |
+| `TIME_ZONE` | `UTC` | IANA zone, like `Europe/Paris`, that decides "today" for API tokens and the MCP server. The browser uses its own clock |
 
 At least one sign-in method has to be on. Both can be on at the same time.
 
@@ -68,6 +69,24 @@ All state is in Postgres. `pg_dump` is enough:
 ```sh
 docker compose exec postgres pg_dump -U weekboard weekboard > weekboard.sql
 ```
+
+## Agents and scripts
+
+Create a personal access token from the account menu (**api tokens**), or `:api tokens` in the command palette. The secret, `wbt_…`, is shown once. A token acts as you, with two uses:
+
+- **The HTTP API**, with `Authorization: Bearer wbt_…`: the endpoints the web app calls, under `/api`. Tokens cannot create or revoke tokens; that takes a signed-in browser.
+- **An MCP server** at `<PUBLIC_URL>/mcp` (Streamable HTTP), with the same header. An agent can list, plan, move, finish, archive and restore tasks, read and write meeting notes, review a period, and read saved boards. Read tools are marked read-only.
+
+```yaml
+# for instance, in Hermes Agent's config.yaml
+mcp_servers:
+  weekboard:
+    url: https://weekboard.example.com/mcp
+    headers:
+      Authorization: "Bearer ${WEEKBOARD_TOKEN}"
+```
+
+A token keeps working until you revoke it in the same dialog; the list shows when each one was last used. "Today" for an agent is the server's `TIME_ZONE`.
 
 ## Keyboard
 

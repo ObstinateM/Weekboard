@@ -1,6 +1,9 @@
 import { Context, Schema } from "effect"
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiSchema, HttpApiSecurity } from "effect/unstable/httpapi"
 import {
+  ApiToken,
+  ApiTokenCreate,
+  ApiTokenCreated,
   Archive,
   AuthOptions,
   Forbidden,
@@ -38,10 +41,22 @@ export class Unauthorized extends Schema.TaggedError<Unauthorized>()("Unauthoriz
   httpApiStatus: 401
 }) {}
 
+const sessionCookie = HttpApiSecurity.apiKey({ key: SESSION_COOKIE, in: "cookie" })
+
+// The browser signs in with the session cookie; scripts and agents send a personal access token as a bearer.
 export class Authentication extends HttpApiMiddleware.Service<Authentication, { provides: CurrentUser; requires: never }>()(
   "weekboard/Authentication",
   {
-    security: { session: HttpApiSecurity.apiKey({ key: SESSION_COOKIE, in: "cookie" }) },
+    security: { session: sessionCookie, bearer: HttpApiSecurity.bearer },
+    error: Unauthorized
+  }
+) {}
+
+// Managing tokens takes a browser session: a token must not be able to mint or revoke tokens.
+export class SessionAuthentication extends HttpApiMiddleware.Service<SessionAuthentication, { provides: CurrentUser; requires: never }>()(
+  "weekboard/SessionAuthentication",
+  {
+    security: { session: sessionCookie },
     error: Unauthorized
   }
 ) {}
@@ -114,6 +129,16 @@ export class ArchiveApi extends HttpApiGroup.make("archive")
   .prefix("/api/archive")
 {}
 
+export class TokensApi extends HttpApiGroup.make("tokens")
+  .add(
+    HttpApiEndpoint.get("list", "/", { success: Schema.Array(ApiToken) }),
+    HttpApiEndpoint.post("create", "/", { payload: ApiTokenCreate, success: ApiTokenCreated, error: Invalid }),
+    HttpApiEndpoint.delete("revoke", "/:id", { params: id, success: HttpApiSchema.NoContent, error: NotFound })
+  )
+  .middleware(SessionAuthentication)
+  .prefix("/api/tokens")
+{}
+
 export class PublicApi extends HttpApiGroup.make("public")
   .add(
     HttpApiEndpoint.get("note", "/notes/:token", { params: { token: Schema.String }, success: PublicNote, error: NotFound }),
@@ -130,5 +155,6 @@ export class WeekboardApi extends HttpApi.make("weekboard")
   .add(NotesApi)
   .add(ViewsApi)
   .add(ArchiveApi)
+  .add(TokensApi)
   .add(PublicApi)
 {}

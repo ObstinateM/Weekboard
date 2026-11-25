@@ -2,6 +2,7 @@ import { Effect, Layer, Option } from "effect"
 import { HttpApiBuilder } from "effect/unstable/httpapi"
 import { Archive, AuthOptions, CurrentUser, isClosed, matchesFilter, NotFound, PublicNote, SharedBoard, type SavedView, WeekboardApi } from "@weekboard/domain"
 import { AppConfig } from "../config"
+import { ApiTokens } from "../repo/ApiTokens"
 import { Notes } from "../repo/Notes"
 import { Tasks } from "../repo/Tasks"
 import { Users } from "../repo/Users"
@@ -64,7 +65,7 @@ export const NotesHandlers = HttpApiBuilder.group(
   })
 )
 
-const boardFor = (view: SavedView, redactNotes: boolean) =>
+export const boardFor = (view: SavedView, redactNotes: boolean) =>
   Effect.gen(function*() {
     const tasks = yield* Tasks
     const all = yield* tasks.list(view.ownerId, { redactNotes })
@@ -122,6 +123,18 @@ export const ArchiveHandlers = HttpApiBuilder.group(
   })
 )
 
+export const TokensHandlers = HttpApiBuilder.group(
+  WeekboardApi,
+  "tokens",
+  Effect.fn(function*(handlers) {
+    const tokens = yield* ApiTokens
+    return handlers
+      .handle("list", () => CurrentUser.pipe(Effect.flatMap((u) => tokens.list(u.id))))
+      .handle("create", ({ payload }) => CurrentUser.pipe(Effect.flatMap((u) => tokens.create(u.id, payload.name))))
+      .handle("revoke", ({ params }) => CurrentUser.pipe(Effect.flatMap((u) => tokens.revoke(u.id, params.id))))
+  })
+)
+
 export const PublicHandlers = HttpApiBuilder.group(
   WeekboardApi,
   "public",
@@ -157,5 +170,5 @@ export const PublicHandlers = HttpApiBuilder.group(
   })
 )
 
-export const ApiHandlers = Layer.mergeAll(MeHandlers, TasksHandlers, NotesHandlers, ViewsHandlers, ArchiveHandlers, PublicHandlers)
+export const ApiHandlers = Layer.mergeAll(MeHandlers, TasksHandlers, NotesHandlers, ViewsHandlers, ArchiveHandlers, TokensHandlers, PublicHandlers)
 export { NotFound }

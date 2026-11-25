@@ -162,6 +162,23 @@ export class Archive extends Schema.Class<Archive>("Archive")({
   notes: Schema.Array(Note)
 }) {}
 
+// A personal access token for scripts and agents. The secret itself is shown once, when it is created.
+export class ApiToken extends Schema.Class<ApiToken>("ApiToken")({
+  id: Schema.String,
+  name: Schema.String,
+  hint: Schema.String,
+  createdAt: Schema.String,
+  lastUsedAt: Schema.NullOr(Schema.String)
+}) {}
+
+export const ApiTokenCreate = Schema.Struct({ name: Schema.NonEmptyString })
+export type ApiTokenCreate = typeof ApiTokenCreate.Type
+
+export class ApiTokenCreated extends Schema.Class<ApiTokenCreated>("ApiTokenCreated")({
+  token: ApiToken,
+  secret: Schema.String
+}) {}
+
 export const ShareRequest = Schema.Struct({ email: Schema.String })
 export const PublicLinkRequest = Schema.Struct({ enabled: Schema.Boolean })
 export const TASK_EVENT_KINDS = ["done", "dropped", "reopened", "slipped"] as const

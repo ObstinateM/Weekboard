@@ -1,4 +1,4 @@
-import { Archive, CalendarCheck2, ChevronsUpDown, Eye, History, KanbanSquare, Keyboard, LogOut, Moon, NotebookPen, Plus, Search, Trash2, Users } from "lucide-react"
+import { Archive, CalendarCheck2, ChevronsUpDown, Eye, History, KanbanSquare, KeyRound, Keyboard, LogOut, Moon, NotebookPen, Plus, Search, Trash2, Users } from "lucide-react"
 import type { ReactNode } from "react"
 import { Link, useLocation } from "wouter"
 import { isClosed, relativeDay } from "@weekboard/domain"
@@ -47,6 +47,7 @@ import { useNewNote } from "@/hooks/useNewNote"
 import { logout } from "@/lib/api"
 import { useMe, useNotes, useSettings, useTaskActions, useTasks, useViewActions, useViews } from "@/lib/queries"
 import { useUi } from "@/lib/store"
+import { ApiTokensDialog } from "./ApiTokensDialog"
 import { CaptureDialog } from "./CaptureDialog"
 import { CommandPalette } from "./CommandPalette"
 import { HelpDialog } from "./HelpDialog"
@@ -213,6 +214,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <DropdownMenuItem onSelect={() => setOverlay("help")}>
                     <Keyboard /> keys <DropdownMenuShortcut>?</DropdownMenuShortcut>
                   </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setOverlay("api-tokens")}>
+                    <KeyRound /> api tokens
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={() => void logout()}>
                     <LogOut /> sign out
@@ -277,6 +281,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <CaptureDialog />
       <CommandPalette onNewNote={newNote} />
       <HelpDialog />
+      <ApiTokensDialog />
     </SidebarProvider>
   )
 }

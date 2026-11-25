@@ -125,5 +125,19 @@ export const migrations = {
     yield* sql`
       INSERT INTO task_events (task_id, user_id, kind, day, created_at)
       SELECT id, user_id, 'done', done_on, updated_at FROM tasks WHERE status = 'done' AND done_on IS NOT NULL`
+  }),
+  "0005_api_tokens": Effect.gen(function*() {
+    const sql = yield* SqlClient.SqlClient
+    yield* sql`
+      CREATE TABLE api_tokens (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name text NOT NULL,
+        token_hash text NOT NULL UNIQUE,
+        hint text NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        last_used_at timestamptz
+      )`
+    yield* sql`CREATE INDEX api_tokens_user_idx ON api_tokens (user_id)`
   })
 }

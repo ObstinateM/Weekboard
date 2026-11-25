@@ -1,7 +1,7 @@
 import { create } from "zustand"
 import type { GroupBy } from "@weekboard/domain"
 
-export type Overlay = null | "capture" | "palette" | "help" | "share-note" | "share-view" | "save-view"
+export type Overlay = null | "capture" | "palette" | "help" | "share-note" | "share-view" | "save-view" | "api-tokens"
 
 interface UiState {
   selected: string | null

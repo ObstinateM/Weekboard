@@ -1,4 +1,4 @@
-import { Config, Context, Effect, Layer, Option, Redacted } from "effect"
+import { Config, Context, DateTime, Effect, Layer, Option, Redacted } from "effect"
 
 export interface OidcSettings {
   readonly issuer: string
@@ -17,6 +17,7 @@ export class AppConfig extends Context.Service<AppConfig, {
   readonly passwordLogin: boolean
   readonly signup: boolean
   readonly secureCookies: boolean
+  readonly timeZone: DateTime.TimeZone
 }>()("weekboard/AppConfig") {
   static readonly layer = Layer.effect(
     AppConfig,
@@ -35,6 +36,11 @@ export class AppConfig extends Context.Service<AppConfig, {
       const oidc = Option.all({ issuer, clientId, clientSecret }).pipe(
         Option.map((o) => ({ ...o, displayName, issuer: o.issuer.endsWith("/") ? o.issuer : `${o.issuer}/` }))
       )
+      const zoneName = yield* Config.String("TIME_ZONE").pipe(Config.withDefault("UTC"))
+      const timeZone = DateTime.zoneMakeNamed(zoneName)
+      if (Option.isNone(timeZone)) {
+        return yield* Effect.die(new Error(`TIME_ZONE=${zoneName} is not an IANA time zone. Use a name such as Europe/Paris, or leave it unset for UTC.`))
+      }
       if (Option.isNone(oidc) && !passwordLogin) {
         return yield* Effect.die(new Error("No way to sign in: set PASSWORD_LOGIN=true, or OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET"))
       }
@@ -47,7 +53,8 @@ export class AppConfig extends Context.Service<AppConfig, {
         oidc,
         passwordLogin,
         signup: passwordLogin && signup,
-        secureCookies: publicUrl.startsWith("https://")
+        secureCookies: publicUrl.startsWith("https://"),
+        timeZone: timeZone.value
       })
     })
   )
