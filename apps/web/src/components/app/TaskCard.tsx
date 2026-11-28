@@ -1,6 +1,6 @@
-import { ArrowRight, CornerDownLeft, FileText } from "lucide-react"
-import type { DragEvent } from "react"
-import { isClosed, relativeDay, type Task } from "@weekboard/domain"
+import { ArrowRight, CornerDownLeft, ListChecks } from "lucide-react"
+import { type DragEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react"
+import { countSteps, isClosed, relativeDay, type Task } from "@weekboard/domain"
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
@@ -12,6 +12,7 @@ import { AreaDot } from "./Area"
 import { cn } from "@/lib/utils"
 import { STATUS_META, StatusGlyph } from "./status"
 import { CodeText } from "./CodeText"
+import { Markdown } from "./Markdown"
 import { TaskMenuButton, TaskMenuItems, TaskStatusItems } from "./TaskMenu"
 
 interface Props {
@@ -21,9 +22,11 @@ interface Props {
   showSource?: boolean
   readOnly?: boolean
   dim?: boolean
+  /** Lines of description shown under the title; 0 hides it. */
+  excerpt?: 0 | 2 | 3
 }
 
-export function TaskCard({ task, all, showDay, showSource = true, readOnly, dim }: Props) {
+export function TaskCard({ task, all, showDay, showSource = true, readOnly, dim, excerpt = 2 }: Props) {
   const selected = useUi((s) => s.selected === task.id)
   const flash = useUi((s) => s.flash === task.id)
   const select = useUi((s) => s.select)
@@ -100,6 +103,11 @@ export function TaskCard({ task, all, showDay, showSource = true, readOnly, dim 
             <CodeText text={task.title} />
           </span>
         </div>
+        {excerpt !== 0 && task.notes.trim() && !closed && (
+          <Excerpt lines={excerpt}>
+            <Markdown src={task.notes} compact />
+          </Excerpt>
+        )}
         <Meta task={task} showDay={showDay} showSource={showSource} slipped={slipped} openDeps={openDeps} depsCount={deps.length} blocks={blocks.length} today={today} />
       </div>
 
@@ -209,7 +217,38 @@ function Meta({
   }
   if (blocks > 0 && !isClosed(task.status)) bits.push(<span key="blk" className="text-foreground/75">blocks {blocks}</span>)
   if (showSource && task.sourceNoteTitle) bits.push(<span key="src" className="italic">from {task.sourceNoteTitle || "note"}</span>)
-  if (task.notes) bits.push(<FileText key="notes" className="size-3.5" aria-label="has notes" />)
+  const steps = countSteps(task.notes)
+  if (steps.total > 0) {
+    bits.push(
+      <span key="steps" className={cn("inline-flex items-center gap-1", steps.done === steps.total && "text-st-done")} title={`${steps.done} of ${steps.total} steps done`}>
+        <ListChecks className="size-3.5" aria-hidden />
+        {steps.done}/{steps.total}
+      </span>
+    )
+  }
   if (bits.length === 0) return null
   return <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0 text-[0.8rem] leading-5 text-muted-foreground">{bits}</div>
+}
+
+/** Caps the description at a few lines, fading the cut only when something is hidden. */
+function Excerpt({ lines, children }: { lines: 2 | 3; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [cut, setCut] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el) setCut(el.scrollHeight > el.clientHeight + 1)
+  })
+  return (
+    <div
+      ref={ref}
+      data-slot="excerpt"
+      className={cn(
+        "mt-0.5 overflow-hidden text-[0.88rem] leading-[1.4] text-foreground/65",
+        lines === 3 ? "max-h-[4.2em]" : "max-h-[2.8em]",
+        cut && "[mask-image:linear-gradient(to_bottom,black_calc(100%-1.2em),transparent)]"
+      )}
+    >
+      {children}
+    </div>
+  )
 }

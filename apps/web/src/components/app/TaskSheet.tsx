@@ -1,6 +1,6 @@
-import { Archive, CalendarDays, X } from "lucide-react"
+import { Archive, CalendarDays, Pencil, X } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { addDays, AREAS, fromDayKey, isClosed, relativeDay, shortDay, type Task, type TaskEvent, TASK_STATUSES, toDayKey } from "@weekboard/domain"
+import { addDays, AREAS, countSteps, fromDayKey, isClosed, relativeDay, shortDay, type Task, type TaskEvent, TASK_STATUSES, toDayKey, toggleStep } from "@weekboard/domain"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
@@ -18,7 +18,8 @@ import { AreaToggle } from "./Area"
 import { STATUS_META, StatusGlyph } from "./status"
 import { CodeText } from "./CodeText"
 import { TokenField } from "./TokenField"
-import { VimEditor } from "./VimEditor"
+import { Markdown } from "./Markdown"
+import { VimEditor, type VimEditorHandle } from "./VimEditor"
 
 export function TaskSheet() {
   const openId = useUi((s) => s.openTask)
@@ -30,7 +31,7 @@ export function TaskSheet() {
       <SheetContent
         side="right"
         showCloseButton={false}
-        className="w-full gap-0 overflow-y-auto border-l-border bg-background p-0 sm:max-w-md"
+        className="w-full gap-0 overflow-y-auto border-l-border bg-background p-0 sm:max-w-lg"
         onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => {
@@ -81,6 +82,18 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
     else setTitle(task.title)
   }
   const commitNotes = () => notes !== task.notes && void actions.patch(task.id, { notes })
+  const [editing, setEditing] = useState(!task.notes.trim())
+  const editor = useRef<VimEditorHandle>(null)
+  const startEditing = () => {
+    setEditing(true)
+    requestAnimationFrame(() => editor.current?.focus())
+  }
+  const steps = countSteps(notes)
+  const toggle = (line: number) => {
+    const next = toggleStep(notes, line)
+    setNotes(next)
+    void actions.patch(task.id, { notes: next })
+  }
 
   const blurOnEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") e.currentTarget.blur()
@@ -110,6 +123,56 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
       </SheetHeader>
 
       <FieldGroup className="gap-5 px-5 py-4">
+        <Field>
+          <div className="flex items-center gap-2">
+            <FieldLabel htmlFor="task-notes" className="label">description</FieldLabel>
+            {steps.total > 0 && (
+              <span className="flex items-center gap-2 text-[0.8rem] text-muted-foreground">
+                {steps.done} of {steps.total} steps
+                <span className="h-1 w-14 overflow-hidden rounded-full bg-border">
+                  <span className="block h-full rounded-full bg-st-done transition-[width]" style={{ width: `${(steps.done / steps.total) * 100}%` }} />
+                </span>
+              </span>
+            )}
+            {!editing && (
+              <Button variant="ghost" size="xs" className="ml-auto text-muted-foreground" onClick={startEditing}>
+                <Pencil /> edit
+              </Button>
+            )}
+          </div>
+          {editing ? (
+            <>
+              <VimEditor
+                ref={editor}
+                id="task-notes"
+                label="description"
+                value={notes}
+                onChange={setNotes}
+                onBlur={() => {
+                  commitNotes()
+                  if (notes.trim()) setEditing(false)
+                }}
+                placeholder="context, links, steps as - [ ] lines…"
+                className="flex min-h-40 w-full flex-col rounded-md border border-input px-3 py-2 text-[1rem] leading-relaxed shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30 [&_.cm-editor]:flex-1"
+              />
+              <p className="text-[0.75rem] text-muted-foreground">
+                markdown: <code className="code">**bold**</code> <code className="code">- list</code> <code className="code">- [ ] step</code> <code className="code">[link](https://…)</code>
+              </p>
+            </>
+          ) : (
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="edit description"
+              onClick={startEditing}
+              onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && startEditing()}
+              className="-mx-2 cursor-text rounded-md px-2 py-1.5 text-[1rem] leading-relaxed transition-colors hover:bg-accent/40"
+            >
+              <Markdown src={notes} onToggle={toggle} />
+            </div>
+          )}
+        </Field>
+
         <Field>
           <FieldLabel className="label">status</FieldLabel>
           <ToggleGroup
@@ -272,18 +335,6 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
           </Field>
         )}
 
-        <Field>
-          <FieldLabel htmlFor="task-notes" className="label">notes</FieldLabel>
-          <VimEditor
-            id="task-notes"
-            label="notes"
-            value={notes}
-            onChange={setNotes}
-            onBlur={commitNotes}
-            placeholder="context, links, what you tried…"
-            className="flex min-h-32 w-full flex-col rounded-md border border-input px-3 py-2 text-base leading-relaxed shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 md:text-sm dark:bg-input/30 [&_.cm-editor]:flex-1"
-          />
-        </Field>
 
         <Separator />
         <Activity task={task} />
