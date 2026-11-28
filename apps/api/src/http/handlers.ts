@@ -19,7 +19,7 @@ export const MeHandlers = HttpApiBuilder.group(
     })
     return handlers
       .handle("get", () => me)
-      .handle("settings", ({ payload }) => CurrentUser.pipe(Effect.flatMap((u) => users.setCarryMode(u.id, payload.carryMode))))
+      .handle("settings", ({ payload }) => CurrentUser.pipe(Effect.flatMap((u) => users.updateSettings(u.id, payload))))
   })
 )
 

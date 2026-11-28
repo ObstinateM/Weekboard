@@ -148,4 +148,20 @@ describe("mcp", () => {
     expect(read.tasks).toEqual([expect.objectContaining({ title: "email the printer", tags: ["#launch"], sourceNote: { id: note.id, title: "Standup" } })])
     expect((await a.call("list_notes", { search: "printer" })).value.notes.map((n: any) => n.id)).toEqual([note.id])
   })
+
+  it("reads and writes areas", async () => {
+    const a = await Mcp.connect(aliceToken)
+    const home = (await a.call("create_task", { title: "Water the plants", area: "personal" })).value
+    const desk = (await a.call("create_task", { title: "Answer the auditor" })).value
+    expect(home.area).toBe("personal")
+    expect(desk.area).toBe("work")
+    const personal = (await a.call("list_tasks", { area: "personal" })).value.tasks.map((t: any) => t.id)
+    expect(personal).toContain(home.id)
+    expect(personal).not.toContain(desk.id)
+    expect((await a.call("list_tasks", { filter: "~work" })).value.tasks.map((t: any) => t.id)).toContain(desk.id)
+    expect((await a.call("update_task", { id: desk.id, area: "personal" })).value.area).toBe("personal")
+    const note = (await a.call("create_note", { title: "Family", area: "personal", text: "> plan the holidays" })).value
+    expect(note.area).toBe("personal")
+    expect((await a.call("get_note", { id: note.id })).value.tasks[0].area).toBe("personal")
+  })
 })

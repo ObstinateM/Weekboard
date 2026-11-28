@@ -139,5 +139,12 @@ export const migrations = {
         last_used_at timestamptz
       )`
     yield* sql`CREATE INDEX api_tokens_user_idx ON api_tokens (user_id)`
+  }),
+  // Everything that exists before the split counts as work: the safe side when sharing a screen.
+  "0006_areas": Effect.gen(function*() {
+    const sql = yield* SqlClient.SqlClient
+    yield* sql`ALTER TABLE users ADD COLUMN default_area text NOT NULL DEFAULT 'work' CHECK (default_area IN ('personal', 'work'))`
+    yield* sql`ALTER TABLE tasks ADD COLUMN area text NOT NULL DEFAULT 'work' CHECK (area IN ('personal', 'work'))`
+    yield* sql`ALTER TABLE notes ADD COLUMN area text NOT NULL DEFAULT 'work' CHECK (area IN ('personal', 'work'))`
   })
 }

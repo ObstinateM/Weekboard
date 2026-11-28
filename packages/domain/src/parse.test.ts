@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { addDays, matchesFilter, parseDay, parseLine, parseNote, tokenAt } from "./index"
+import { addDays, matchesFilter, parseArea, parseDay, parseLine, parseNote, tokenAt } from "./index"
 
 const today = "2026-09-25"
 
@@ -40,6 +40,27 @@ describe("parseLine", () => {
   })
 })
 
+describe("parseArea", () => {
+  it("reads any prefix of an area", () => {
+    expect(parseArea("work")).toBe("work")
+    expect(parseArea("W")).toBe("work")
+    expect(parseArea("pers")).toBe("personal")
+    expect(parseArea("")).toBeUndefined()
+    expect(parseArea("home")).toBeUndefined()
+  })
+})
+
+describe("parseLine areas", () => {
+  it("takes the area out of the title", () => {
+    expect(parseLine("Call the plumber ~personal ^tom", today)).toMatchObject({ title: "Call the plumber", area: "personal", day: "2026-09-26" })
+    expect(parseLine("Review PR ~w", today)).toMatchObject({ title: "Review PR", area: "work" })
+  })
+  it("leaves the area unset without a token and keeps unknown ones in the title", () => {
+    expect(parseLine("Plain task", today).area).toBeUndefined()
+    expect(parseLine("About ~ and ~home", today)).toMatchObject({ title: "About ~ and ~home", area: undefined })
+  })
+})
+
 describe("parseLine code spans", () => {
   it("keeps tokens inside backticks in the title, spacing included", () => {
     const p = parseLine("Rename `#legacy  flag` in `a^b` #acme ^tom", today)
@@ -59,6 +80,7 @@ describe("tokenAt", () => {
     expect(tokenAt("Fix ^fr later", 7)).toEqual({ sigil: "^", query: "fr", start: 4, end: 7 })
     expect(tokenAt("Fix !", 5)).toEqual({ sigil: "!", query: "", start: 4, end: 5 })
     expect(tokenAt("ping @ju #x", 7)).toEqual({ sigil: "@", query: "ju", start: 5, end: 8 })
+    expect(tokenAt("Fix ~wo", 7)).toEqual({ sigil: "~", query: "wo", start: 4, end: 7 })
   })
   it("ignores plain words and code spans", () => {
     expect(tokenAt("Fix it", 6)).toBeUndefined()
@@ -78,11 +100,17 @@ describe("parseNote", () => {
 })
 
 describe("matchesFilter", () => {
-  const task = { title: "Deploy v2", status: "blocked" as const, tags: ["#acme"], people: ["@ops"] }
+  const task = { title: "Deploy v2", status: "blocked" as const, area: "work" as const, tags: ["#acme"], people: ["@ops"] }
   it("matches every token", () => {
     expect(matchesFilter(task, "#ac !blo")).toBe(true)
     expect(matchesFilter(task, "#acme @julie")).toBe(false)
     expect(matchesFilter(task, "deploy")).toBe(true)
+  })
+  it("matches the area with ~ or area:", () => {
+    expect(matchesFilter(task, "~work")).toBe(true)
+    expect(matchesFilter(task, "area:work #acme")).toBe(true)
+    expect(matchesFilter(task, "~personal")).toBe(false)
+    expect(matchesFilter(task, "area:p")).toBe(false)
   })
 })
 

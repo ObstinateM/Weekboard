@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import {
   addDays,
   type ApiToken,
+  type Area,
   type CarryMode,
   type History,
   isClosed,
@@ -97,6 +98,7 @@ const applyPatch = (t: Task, patch: TaskUpdate): Task => {
   if (patch.people !== undefined) next.people = patch.people
   if (patch.deps !== undefined) next.deps = patch.deps
   if (patch.day !== undefined) next.day = patch.day
+  if (patch.area !== undefined) next.area = patch.area
   if (patch.carried) next.slip = t.slip + 1
   if (patch.status !== undefined && patch.status !== t.status) {
     next.status = patch.status
@@ -264,7 +266,15 @@ export const useTaskActions = () => {
 }
 
 const createPayload = (
-  input: { title: string; status?: TaskStatus; day?: string | null; tags?: ReadonlyArray<string>; people?: ReadonlyArray<string>; deps?: ReadonlyArray<string> },
+  input: {
+    title: string
+    status?: TaskStatus
+    area?: Area | undefined
+    day?: string | null
+    tags?: ReadonlyArray<string>
+    people?: ReadonlyArray<string>
+    deps?: ReadonlyArray<string>
+  },
   today: string
 ) => ({ ...input, today })
 

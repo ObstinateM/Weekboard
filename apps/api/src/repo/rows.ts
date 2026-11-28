@@ -1,5 +1,5 @@
 import { Predicate } from "effect"
-import { Share, Task, TaskEvent, type TaskEventKind, type TaskStatus } from "@weekboard/domain"
+import { type Area, Share, Task, TaskEvent, type TaskEventKind, type TaskStatus } from "@weekboard/domain"
 
 export type Row = Record<string, unknown>
 
@@ -17,7 +17,7 @@ const json = <A>(v: unknown, fallback: A): A => {
 }
 
 export const TASK_COLUMNS = `
-  t.id::text AS id, t.title, t.status, t.day::text AS day, t.tags::text AS tags, t.people::text AS people,
+  t.id::text AS id, t.title, t.status, t.area, t.day::text AS day, t.tags::text AS tags, t.people::text AS people,
   t.notes, t.slip, t.source_note_id::text AS source_note_id, n.title AS source_note_title,
   t.done_on::text AS done_on, to_json(t.archived_at)#>>'{}' AS archived_at,
   to_json(t.created_at)#>>'{}' AS created_at, to_json(t.updated_at)#>>'{}' AS updated_at,
@@ -29,6 +29,7 @@ export const toTask = (r: Row, opts?: { readonly redactNotes?: boolean }): Task 
     id: str(r.id),
     title: str(r.title),
     status: str(r.status) as TaskStatus,
+    area: str(r.area) as Area,
     day: strOrNull(r.day),
     tags: json<Array<string>>(r.tags, []),
     people: json<Array<string>>(r.people, []),

@@ -2,6 +2,7 @@ import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { McpProtocol, McpServer, Tool, Toolkit } from "effect/unstable/ai"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http"
 import {
+  Area,
   CurrentUser,
   DayKey,
   Forbidden,
@@ -28,17 +29,20 @@ export const MCP_PATH = "/mcp"
 
 const INSTRUCTIONS = `Weekboard is the user's weekly planner. Tasks have a day (YYYY-MM-DD) or none, which means the inbox.
 Statuses: todo, doing, blocked, waiting, done, dropped. Tags are written #tag and people @name, both lowercase.
+Every task and note is either personal or work (its area); new ones take the user's default area unless you pass one.
 Meeting notes turn their lines into work: a line starting with "> " becomes a task linked to the note, a line starting with "! " is a decision.
 Deleting archives: archive_task can be undone with restore_task. Change the user's planner only when they asked for it.`
 
 const Day = DayKey.annotate({ description: "A day as YYYY-MM-DD" })
 const TaskId = Schema.String.annotate({ description: "A task id, from list_tasks" })
 const NoteId = Schema.String.annotate({ description: "A note id, from list_notes" })
+const AreaIn = Area.annotate({ description: "personal or work" })
 
 const TaskOut = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
   status: TaskStatus,
+  area: Area,
   day: Schema.NullOr(DayKey).annotate({ description: "null: in the inbox, not planned for a day" }),
   tags: Tags,
   people: Tags,
@@ -53,6 +57,7 @@ const toTaskOut = (t: Task): typeof TaskOut.Type => ({
   id: t.id,
   title: t.title,
   status: t.status,
+  area: t.area,
   day: t.day,
   tags: t.tags,
   people: t.people,
@@ -66,6 +71,7 @@ const toTaskOut = (t: Task): typeof TaskOut.Type => ({
 const NoteSummary = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
+  area: Area,
   date: DayKey,
   time: Schema.String,
   tags: Tags,
@@ -79,6 +85,7 @@ const NoteOut = Schema.Struct({ ...NoteSummary.fields, text: Schema.String })
 const toNoteSummary = (n: Note): typeof NoteSummary.Type => ({
   id: n.id,
   title: n.title,
+  area: n.area,
   date: n.date,
   time: n.time,
   tags: n.tags,
@@ -119,8 +126,9 @@ const ListTasks = Tool.make("list_tasks", {
     to: Schema.optional(Day).annotate({ description: "Only tasks planned (or finished) on this day or earlier" }),
     inbox: Schema.optional(Schema.Boolean).annotate({ description: "true: only tasks in the inbox, with no day" }),
     status: Schema.optional(Schema.Array(TaskStatus)).annotate({ description: "Statuses to include. Default: todo, doing, blocked, waiting" }),
+    area: Schema.optional(AreaIn).annotate({ description: "Only personal or only work tasks. Default both" }),
     filter: Schema.optional(Schema.String).annotate({
-      description: "The app's filter syntax: words match the title, #tag a tag, @name a person, !status a status. Example: \"#launch @marie\""
+      description: "The app's filter syntax: words match the title, #tag a tag, @name a person, !status a status, ~work or ~personal an area. Example: \"#launch @marie\""
     })
   }),
   success: Schema.Struct({ today: DayKey, tasks: Schema.Array(TaskOut) })
@@ -137,6 +145,7 @@ const CreateTask = Tool.make("create_task", {
   description: "Add a task. Only when the user asked for it.",
   parameters: Schema.Struct({
     title: Schema.NonEmptyString,
+    area: Schema.optional(AreaIn).annotate({ description: "personal or work. Default: the user's default area" }),
     day: Schema.optional(Schema.NullOr(Day)).annotate({ description: "The day to plan it for. Omit or null for the inbox" }),
     status: Schema.optional(TaskStatus).annotate({ description: "Default todo, or blocked when a dependency is still open" }),
     tags: Schema.optional(Tags).annotate({ description: "Like [\"#launch\"]" }),
@@ -150,11 +159,12 @@ const CreateTask = Tool.make("create_task", {
 
 const UpdateTask = Tool.make("update_task", {
   description:
-    "Change a task: rename it, set its status, move it to another day or the inbox, edit its tags, people, notes or dependencies. Only the fields you pass change. Only when the user asked for it.",
+    "Change a task: rename it, set its status or area, move it to another day or the inbox, edit its tags, people, notes or dependencies. Only the fields you pass change. Only when the user asked for it.",
   parameters: Schema.Struct({
     id: TaskId,
     title: Schema.optional(Schema.NonEmptyString),
     status: Schema.optional(TaskStatus),
+    area: Schema.optional(AreaIn),
     day: Schema.optional(Schema.NullOr(Day)).annotate({ description: "null moves it to the inbox" }),
     tags: Schema.optional(Tags).annotate({ description: "Replaces every tag" }),
     people: Schema.optional(Tags).annotate({ description: "Replaces every person" }),
@@ -207,9 +217,10 @@ const GetNote = Tool.make("get_note", {
 
 const CreateNote = Tool.make("create_note", {
   description:
-    "Write a meeting note. In the text, a line \"> call the bank #admin @marie ^fri\" becomes a task (#tag, @person, ^day: today, tomorrow, a weekday or YYYY-MM-DD) and a line \"! we ship on monday\" is a decision. Only when the user asked for it.",
+    "Write a meeting note. In the text, a line \"> call the bank #admin @marie ^fri\" becomes a task (#tag, @person, ^day: today, tomorrow, a weekday or YYYY-MM-DD, ~personal or ~work) and a line \"! we ship on monday\" is a decision. The tasks take the note's area unless their line names one. Only when the user asked for it.",
   parameters: Schema.Struct({
     title: Schema.optional(Schema.String),
+    area: Schema.optional(AreaIn).annotate({ description: "personal or work. Default: the user's default area" }),
     date: Schema.optional(Day).annotate({ description: "Default today" }),
     time: Schema.optional(Schema.String).annotate({ description: "Like 14:30. Default none" }),
     text: Schema.optional(Schema.String)
@@ -223,6 +234,7 @@ const UpdateNote = Tool.make("update_note", {
   parameters: Schema.Struct({
     id: NoteId,
     title: Schema.optional(Schema.String),
+    area: Schema.optional(AreaIn).annotate({ description: "Moves the note and the tasks of its \"> \" lines" }),
     date: Schema.optional(Day),
     time: Schema.optional(Schema.String),
     text: Schema.optional(Schema.String)
@@ -287,6 +299,7 @@ const WeekboardToolsLive = WeekboardTools.toLayer(
         const found = all.filter((t) =>
           statuses.has(t.status) &&
           (p.inbox === true ? t.day === null : true) &&
+          (p.area === undefined || t.area === p.area) &&
           (!ranged || inRange(isClosed(t.status) ? t.doneOn ?? t.day : t.day, p.from, p.to)) &&
           matchesFilter(t, p.filter ?? "")
         )
@@ -339,7 +352,7 @@ const WeekboardToolsLive = WeekboardTools.toLayer(
       }),
       create_note: Effect.fn("mcp.create_note")(function*(p) {
         const user = yield* caller
-        const note = yield* notes.create(user, { title: p.title, date: p.date ?? (yield* today), time: p.time ?? "", text: p.text })
+        const note = yield* notes.create(user, { title: p.title, area: p.area, date: p.date ?? (yield* today), time: p.time ?? "", text: p.text })
         return toNoteOut(note)
       }),
       update_note: Effect.fn("mcp.update_note")(function*({ id, ...patch }) {

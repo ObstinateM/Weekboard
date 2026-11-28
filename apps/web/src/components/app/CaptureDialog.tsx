@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
   addDays,
+  AREAS,
   type DayKey,
   parseDay,
   parseLine,
@@ -33,7 +34,8 @@ const TOKEN_CLASS: Record<TokenAt["sigil"], string> = {
   "#": "text-primary",
   "@": "text-foreground/75",
   "^": "text-st-waiting",
-  "!": ""
+  "!": "",
+  "~": "text-foreground/75"
 }
 
 const daySuggestions = (query: string, today: DayKey): Array<Suggestion> => {
@@ -57,6 +59,9 @@ function useSuggestions(token: TokenAt | undefined, today: DayKey): Array<Sugges
       break
     case "!":
       list = TASK_STATUSES.filter((s) => s.startsWith(q)).map((s: TaskStatus) => ({ value: s, className: STATUS_META[s].text }))
+      break
+    case "~":
+      list = AREAS.filter((a) => a.startsWith(q)).map((a) => ({ value: a }))
       break
   }
   // Nothing left to complete once the token is typed out in full.
@@ -123,6 +128,7 @@ export function CaptureDialog() {
     const task = await actions.create({
       title: parsed.title,
       status: parsed.status,
+      area: parsed.area,
       day: parsed.day === undefined ? null : parsed.day,
       tags: parsed.tags,
       people: parsed.people
@@ -228,6 +234,7 @@ export function CaptureDialog() {
               ))}
               <span className="text-muted-foreground">→ {parsed.day === undefined || parsed.day === null ? "inbox" : relativeDay(parsed.day, actions.today)}</span>
               {parsed.status && <span className={cn("font-bold", STATUS_META[parsed.status].text)}>{parsed.status}</span>}
+              {parsed.area && <span className="text-foreground/75">~{parsed.area}</span>}
             </>
           ) : (
             <span className="text-muted-foreground">

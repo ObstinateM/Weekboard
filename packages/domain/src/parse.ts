@@ -1,5 +1,5 @@
 import { addDays, WEEKDAYS, weekday } from "./days"
-import { type DayKey, type TaskStatus, TASK_STATUSES } from "./model"
+import { type Area, AREAS, type DayKey, type TaskStatus, TASK_STATUSES } from "./model"
 
 export const parseDay = (raw: string, today: DayKey): DayKey | null | undefined => {
   const t = raw.toLowerCase()
@@ -27,8 +27,15 @@ export const parseDay = (raw: string, today: DayKey): DayKey | null | undefined 
   return undefined
 }
 
+// "~work", "~w", "~pers": any prefix of an area names it.
+export const parseArea = (raw: string): Area | undefined => {
+  const t = raw.toLowerCase()
+  return t ? AREAS.find((a) => a.startsWith(t)) : undefined
+}
+
 export interface ParsedLine {
   readonly title: string
+  readonly area: Area | undefined
   readonly tags: ReadonlyArray<string>
   readonly people: ReadonlyArray<string>
   readonly day: DayKey | null | undefined
@@ -47,6 +54,7 @@ export const parseLine = (input: string, today: DayKey): ParsedLine => {
   const rest: Array<string> = []
   let day: DayKey | null | undefined
   let status: TaskStatus | undefined
+  let area: Area | undefined
   for (const [w] of input.matchAll(WORD)) {
     if (w.includes("`")) {
       rest.push(w)
@@ -60,16 +68,18 @@ export const parseLine = (input: string, today: DayKey): ParsedLine => {
       const d = parseDay(w.slice(1), today)
       if (d === undefined) rest.push(w)
       else day = d
+    } else if (w.length > 1 && w.startsWith("~") && parseArea(w.slice(1)) !== undefined) {
+      area = parseArea(w.slice(1))
     } else if (w.length > 1 && w.startsWith("!") && TASK_STATUSES.includes(w.slice(1).toLowerCase() as TaskStatus)) {
       status = w.slice(1).toLowerCase() as TaskStatus
     } else {
       rest.push(w)
     }
   }
-  return { title: rest.join(" "), tags, people, day, status }
+  return { title: rest.join(" "), area, tags, people, day, status }
 }
 
-export type TokenSigil = "#" | "@" | "^" | "!"
+export type TokenSigil = "#" | "@" | "^" | "!" | "~"
 
 export interface TokenAt {
   readonly sigil: TokenSigil
@@ -78,15 +88,15 @@ export interface TokenAt {
   readonly end: number
 }
 
-// The #, @, ^ or ! token being typed at the caret, outside code spans.
+// The #, @, ^, ! or ~ token being typed at the caret, outside code spans.
 export const tokenAt = (input: string, caret: number): TokenAt | undefined => {
   if ((input.slice(0, caret).match(/`/g) ?? []).length % 2 === 1) return undefined
   const start = input.slice(0, caret).search(/\S*$/)
   const end = caret + input.slice(caret).search(/\s|$/)
   const sigil = input[start]
-  if (sigil !== "#" && sigil !== "@" && sigil !== "^" && sigil !== "!") return undefined
+  if (sigil !== "#" && sigil !== "@" && sigil !== "^" && sigil !== "!" && sigil !== "~") return undefined
   const query = input.slice(start + 1, end)
-  if (/[`#@^!]/.test(query)) return undefined
+  if (/[`#@^!~]/.test(query)) return undefined
   return { sigil, query, start, end }
 }
 
@@ -125,6 +135,7 @@ export const parseNote = (text: string, reference: DayKey): ParsedNote => {
 export interface TaskFilter {
   readonly title: string
   readonly status: TaskStatus
+  readonly area: Area
   readonly tags: ReadonlyArray<string>
   readonly people: ReadonlyArray<string>
 }
@@ -136,6 +147,8 @@ export const matchesFilter = (task: TaskFilter, query: string): boolean => {
     if (tok.startsWith("#")) return task.tags.some((t) => t.startsWith(tok))
     if (tok.startsWith("@")) return task.people.some((p) => p.startsWith(tok))
     if (tok.startsWith("!")) return task.status.startsWith(tok.slice(1))
+    if (tok.startsWith("~")) return task.area === parseArea(tok.slice(1))
+    if (tok.startsWith("area:")) return task.area === parseArea(tok.slice(5))
     return (
       task.title.toLowerCase().includes(tok) ||
       task.tags.some((t) => t.includes(tok)) ||

@@ -157,9 +157,10 @@ export class Tasks extends Context.Service<Tasks, {
         const done = status === "done"
         const day = input.day === undefined ? null : input.day
         const rows = yield* sql<Row>`
-          INSERT INTO tasks (user_id, title, status, day, tags, people, notes, done_on)
+          INSERT INTO tasks (user_id, title, status, area, day, tags, people, notes, done_on)
           VALUES (
             ${userId}::uuid, ${title}, ${status},
+            COALESCE(${input.area ?? null}::text, (SELECT default_area FROM users WHERE id = ${userId}::uuid)),
             ${done && (!day || day < input.today) ? input.today : day}::date,
             ${JSON.stringify(input.tags ?? [])}::jsonb, ${JSON.stringify(input.people ?? [])}::jsonb,
             ${input.notes ?? ""}, ${done ? input.today : null}::date
@@ -205,6 +206,7 @@ export class Tasks extends Context.Service<Tasks, {
           UPDATE tasks SET
             title = COALESCE(${patch.title?.trim() ?? null}::text, title),
             notes = COALESCE(${patch.notes ?? null}::text, notes),
+            area = COALESCE(${patch.area ?? null}::text, area),
             tags = COALESCE(${patch.tags ? JSON.stringify(patch.tags) : null}::jsonb, tags),
             people = COALESCE(${patch.people ? JSON.stringify(patch.people) : null}::jsonb, people),
             day = ${day}::date,

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto"
 import { Context, Effect, Layer, Option } from "effect"
 import { SqlClient } from "effect/unstable/sql"
-import { Forbidden, Invalid, Note, type NoteCreate, NotFound, type NoteUpdate, parseLine, parseNote } from "@weekboard/domain"
+import { type Area, Forbidden, Invalid, Note, type NoteCreate, NotFound, type NoteUpdate, parseLine, parseNote } from "@weekboard/domain"
 import { json, type Row, str, strOrNull, toShares } from "./rows"
 import { isUuid } from "./Tasks"
 
@@ -11,7 +11,7 @@ export interface Viewer {
 }
 
 export const NOTE_COLUMNS = `
-  n.id::text AS id, n.user_id::text AS owner_id, u.name AS owner_name, n.title, n.date::text AS date, n.time, n.text,
+  n.id::text AS id, n.user_id::text AS owner_id, u.name AS owner_name, n.title, n.area, n.date::text AS date, n.time, n.text,
   n.tags::text AS tags, n.people::text AS people, n.public_token, to_json(n.archived_at)#>>'{}' AS archived_at,
   to_json(n.created_at)#>>'{}' AS created_at, to_json(n.updated_at)#>>'{}' AS updated_at,
   (SELECT COALESCE(json_agg(json_build_object('email', s.email, 'name', (SELECT su.name FROM users su WHERE lower(su.email) = lower(s.email) LIMIT 1)) ORDER BY s.email)::text, '[]')
@@ -23,6 +23,7 @@ const toNote = (r: Row, viewerId: string | null) =>
     ownerId: str(r.ownerId),
     ownerName: str(r.ownerName),
     title: str(r.title),
+    area: str(r.area) as Area,
     date: str(r.date),
     time: str(r.time),
     text: str(r.text),
@@ -90,7 +91,8 @@ export class Notes extends Context.Service<Notes, {
         return note
       })
 
-      const syncActions = Effect.fn("Notes.syncActions")(function*(userId: string, noteId: string, text: string, date: string, noteTags: ReadonlyArray<string>) {
+      // Tasks from "> " lines take the note's tags and area unless the line names its own.
+      const syncActions = Effect.fn("Notes.syncActions")(function*(userId: string, noteId: string, text: string, date: string, noteTags: ReadonlyArray<string>, noteArea: Area) {
         const { actions } = parseNote(text, date)
         const existing = yield* sql<Row>`
           SELECT id::text AS id, source_index, source_raw, status, notes,
@@ -103,12 +105,13 @@ export class Notes extends Context.Service<Notes, {
           const row = byIndex.get(index)
           if (!row) {
             yield* sql`
-              INSERT INTO tasks (user_id, title, status, day, tags, people, source_note_id, source_index, source_raw)
-              VALUES (${userId}::uuid, ${p.title}, ${p.status ?? "todo"}, ${p.day ?? null}::date,
+              INSERT INTO tasks (user_id, title, status, area, day, tags, people, source_note_id, source_index, source_raw)
+              VALUES (${userId}::uuid, ${p.title}, ${p.status ?? "todo"}, ${p.area ?? noteArea}, ${p.day ?? null}::date,
                 ${JSON.stringify(tags)}::jsonb, ${JSON.stringify(p.people)}::jsonb, ${noteId}::uuid, ${index}, ${raw})`
           } else if (str(row.sourceRaw) !== raw) {
             yield* sql`
               UPDATE tasks SET title = ${p.title}, tags = ${JSON.stringify(tags)}::jsonb, people = ${JSON.stringify(p.people)}::jsonb,
+                area = COALESCE(${p.area ?? null}::text, area),
                 day = CASE WHEN ${p.day !== undefined}::boolean THEN ${p.day ?? null}::date ELSE day END,
                 status = COALESCE(${p.status ?? null}::text, status),
                 source_raw = ${raw}, updated_at = now()
@@ -127,12 +130,14 @@ export class Notes extends Context.Service<Notes, {
         const text = input.text ?? ""
         const parsed = parseNote(text, input.date)
         const rows = yield* sql<Row>`
-          INSERT INTO notes (user_id, title, date, time, text, tags, people)
-          VALUES (${viewer.id}::uuid, ${input.title ?? ""}, ${input.date}::date, ${input.time}, ${text},
+          INSERT INTO notes (user_id, title, area, date, time, text, tags, people)
+          VALUES (${viewer.id}::uuid, ${input.title ?? ""},
+            COALESCE(${input.area ?? null}::text, (SELECT default_area FROM users WHERE id = ${viewer.id}::uuid)),
+            ${input.date}::date, ${input.time}, ${text},
             ${JSON.stringify(parsed.tags)}::jsonb, ${JSON.stringify(parsed.people)}::jsonb)
-          RETURNING id::text AS id`
+          RETURNING id::text AS id, area`
         const id = String(rows[0]!.id)
-        if (text) yield* syncActions(viewer.id, id, text, input.date, parsed.tags)
+        if (text) yield* syncActions(viewer.id, id, text, input.date, parsed.tags, str(rows[0]!.area) as Area)
         return yield* get(viewer, id)
       }, Effect.catchTag(["SqlError", "NotFound"], Effect.die))
 
@@ -140,14 +145,22 @@ export class Notes extends Context.Service<Notes, {
         const note = yield* owned(viewer, id)
         const text = patch.text ?? note.text
         const date = patch.date ?? note.date
+        const area = patch.area ?? note.area
         const parsed = parseNote(text, date)
         yield* sql`
-          UPDATE notes SET title = ${patch.title ?? note.title}, date = ${date}::date, time = ${patch.time ?? note.time},
+          UPDATE notes SET title = ${patch.title ?? note.title}, area = ${area}, date = ${date}::date, time = ${patch.time ?? note.time},
             text = ${text}, tags = ${JSON.stringify(parsed.tags)}::jsonb, people = ${JSON.stringify(parsed.people)}::jsonb,
             updated_at = now()
           WHERE id = ${id}::uuid`.pipe(Effect.orDie)
+        if (area !== note.area) {
+          // The tasks still tied to a line follow the note, except those whose line names an area.
+          const linked = yield* sql<Row>`
+            SELECT id::text AS id, source_raw FROM tasks WHERE source_note_id = ${id}::uuid AND source_index IS NOT NULL`.pipe(Effect.orDie)
+          const follow = linked.filter((r) => parseLine(str(r.sourceRaw), date).area === undefined).map((r) => str(r.id))
+          if (follow.length > 0) yield* sql`UPDATE tasks SET area = ${area}, updated_at = now() WHERE id IN ${sql.in(follow)}`.pipe(Effect.orDie)
+        }
         if (patch.text !== undefined || patch.date !== undefined) {
-          yield* sql.withTransaction(syncActions(viewer.id, id, text, date, parsed.tags)).pipe(Effect.orDie)
+          yield* sql.withTransaction(syncActions(viewer.id, id, text, date, parsed.tags, area)).pipe(Effect.orDie)
         }
         return yield* get(viewer, id)
       })

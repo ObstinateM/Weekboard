@@ -16,19 +16,26 @@ export type GroupBy = typeof GroupBy.Type
 export const CarryMode = Schema.Literals(["auto", "tray"])
 export type CarryMode = typeof CarryMode.Type
 
+// Personal or work: every task and meeting note belongs to one, so work can be shown alone (screen sharing).
+export const AREAS = ["personal", "work"] as const
+export const Area = Schema.Literals(AREAS)
+export type Area = typeof Area.Type
+
 export const Tags = Schema.Array(Schema.String)
 
 export class Me extends Schema.Class<Me>("Me")({
   id: Schema.String,
   email: Schema.String,
   name: Schema.String,
-  carryMode: CarryMode
+  carryMode: CarryMode,
+  defaultArea: Area
 }) {}
 
 export class Task extends Schema.Class<Task>("Task")({
   id: Schema.String,
   title: Schema.String,
   status: TaskStatus,
+  area: Area,
   day: Schema.NullOr(DayKey),
   tags: Tags,
   people: Tags,
@@ -46,6 +53,8 @@ export class Task extends Schema.Class<Task>("Task")({
 export const TaskCreate = Schema.Struct({
   title: Schema.NonEmptyString,
   status: Schema.optional(TaskStatus),
+  // Omitted: the user's default area.
+  area: Schema.optional(Area),
   day: Schema.optional(Schema.NullOr(DayKey)),
   tags: Schema.optional(Tags),
   people: Schema.optional(Tags),
@@ -58,6 +67,7 @@ export type TaskCreate = typeof TaskCreate.Type
 export const TaskUpdate = Schema.Struct({
   title: Schema.optional(Schema.NonEmptyString),
   status: Schema.optional(TaskStatus),
+  area: Schema.optional(Area),
   day: Schema.optional(Schema.NullOr(DayKey)),
   tags: Schema.optional(Tags),
   people: Schema.optional(Tags),
@@ -80,6 +90,7 @@ export class Note extends Schema.Class<Note>("Note")({
   ownerId: Schema.String,
   ownerName: Schema.String,
   title: Schema.String,
+  area: Area,
   date: DayKey,
   time: Schema.String,
   text: Schema.String,
@@ -95,6 +106,8 @@ export class Note extends Schema.Class<Note>("Note")({
 
 export const NoteCreate = Schema.Struct({
   title: Schema.optional(Schema.String),
+  // Omitted: the user's default area. Tasks from its "> " lines take it unless a line names another.
+  area: Schema.optional(Area),
   date: DayKey,
   time: Schema.String,
   text: Schema.optional(Schema.String)
@@ -103,6 +116,8 @@ export type NoteCreate = typeof NoteCreate.Type
 
 export const NoteUpdate = Schema.Struct({
   title: Schema.optional(Schema.String),
+  // Moves the tasks still linked to its "> " lines along with it.
+  area: Schema.optional(Area),
   date: Schema.optional(DayKey),
   time: Schema.optional(Schema.String),
   text: Schema.optional(Schema.String)
@@ -204,7 +219,7 @@ export class History extends Schema.Class<History>("History")({
 export const HistoryQuery = Schema.Struct({ from: DayKey, to: DayKey })
 export const RolloverRequest = Schema.Struct({ today: DayKey })
 export const RolloverResult = Schema.Struct({ rolled: Schema.Int })
-export const SettingsUpdate = Schema.Struct({ carryMode: CarryMode })
+export const SettingsUpdate = Schema.Struct({ carryMode: Schema.optional(CarryMode), defaultArea: Schema.optional(Area) })
 
 export class NotFound extends Schema.TaggedError<NotFound>()("NotFound", { message: Schema.String }, {
   httpApiStatus: 404
