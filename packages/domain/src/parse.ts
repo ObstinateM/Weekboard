@@ -132,6 +132,15 @@ export const parseNote = (text: string, reference: DayKey): ParsedNote => {
   return { decisions, actions, tags: [...tags], people: [...people] }
 }
 
+/** Whether a filter keeps a single area (`~work`, `area:personal`), so a board built on it never shows the other. */
+export const filterArea = (query: string): Area | undefined => {
+  for (const tok of query.trim().toLowerCase().split(/\s+/)) {
+    const area = tok.startsWith("~") ? parseArea(tok.slice(1)) : tok.startsWith("area:") ? parseArea(tok.slice(5)) : undefined
+    if (area) return area
+  }
+  return undefined
+}
+
 export interface TaskFilter {
   readonly title: string
   readonly status: TaskStatus

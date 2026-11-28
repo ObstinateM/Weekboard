@@ -1,5 +1,7 @@
 import { create } from "zustand"
-import type { GroupBy } from "@weekboard/domain"
+import type { Area, GroupBy } from "@weekboard/domain"
+
+export type AreaFilter = "all" | Area
 
 export type Overlay = null | "capture" | "palette" | "help" | "share-note" | "share-view" | "save-view" | "api-tokens"
 
@@ -16,6 +18,10 @@ interface UiState {
   captureSeed: string
   flash: string | null
   vim: boolean
+  /** Which area the whole app shows. */
+  area: AreaFilter
+  /** Screen sharing locks the app to work until it is turned off, across reloads. */
+  screenShare: boolean
   select: (id: string | null) => void
   open: (id: string | null) => void
   setOverlay: (o: Overlay) => void
@@ -25,6 +31,9 @@ interface UiState {
   capture: (seed?: string) => void
   setFlash: (id: string | null) => void
   setVim: (vim: boolean) => void
+  setArea: (area: AreaFilter) => void
+  cycleArea: () => void
+  setScreenShare: (on: boolean) => void
 }
 
 const saved = (() => {
@@ -43,6 +52,24 @@ const persist = (s: Pick<UiState, "groupBy" | "hideDone" | "vim">) => {
   }
 }
 
+const savedArea = (() => {
+  try {
+    return JSON.parse(localStorage.getItem("wb-area") ?? "{}") as Partial<Pick<UiState, "area" | "screenShare">>
+  } catch {
+    return {}
+  }
+})()
+
+const persistArea = (s: Pick<UiState, "area" | "screenShare">) => {
+  try {
+    localStorage.setItem("wb-area", JSON.stringify({ area: s.area, screenShare: s.screenShare }))
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+const AREA_ORDER: ReadonlyArray<AreaFilter> = ["all", "work", "personal"]
+
 export const useUi = create<UiState>((set, get) => ({
   selected: null,
   openTask: null,
@@ -56,6 +83,8 @@ export const useUi = create<UiState>((set, get) => ({
   captureSeed: "",
   flash: null,
   vim: saved.vim ?? false,
+  area: AREA_ORDER.includes(savedArea.area as AreaFilter) ? (savedArea.area as AreaFilter) : "all",
+  screenShare: savedArea.screenShare === true,
   select: (id) => set({ selected: id, openTask: get().openTask && id ? id : get().openTask }),
   open: (id) => set({ openTask: id, selected: id ?? get().selected }),
   setOverlay: (overlay) => set({ overlay }),
@@ -70,5 +99,19 @@ export const useUi = create<UiState>((set, get) => ({
   setVim: (vim) => {
     set({ vim })
     persist({ groupBy: get().groupBy, hideDone: get().hideDone, vim })
+  },
+  setArea: (area) => {
+    if (get().screenShare) return
+    set({ area })
+    persistArea(get())
+  },
+  cycleArea: () => get().setArea(AREA_ORDER[(AREA_ORDER.indexOf(get().area) + 1) % AREA_ORDER.length]!),
+  setScreenShare: (screenShare) => {
+    set({ screenShare })
+    persistArea(get())
   }
 }))
+
+/** The area actually shown: screen sharing forces work whatever the filter says. */
+export const shownArea = (s: Pick<UiState, "area" | "screenShare">): AreaFilter => (s.screenShare ? "work" : s.area)
+export const useShownArea = () => useUi(shownArea)

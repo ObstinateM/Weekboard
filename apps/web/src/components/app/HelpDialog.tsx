@@ -14,6 +14,8 @@ const SECTIONS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, 
       ["history · archive", ["g h", "g a"]],
       ["previous / next period in history", ["[", "]"]],
       ["filter", ["/"]],
+      ["show all · work · personal", ["a"]],
+      ["screen sharing: only work, locked", ["P"]],
       ["command palette", [":", "⌘k"]]
     ]
   ],
@@ -26,6 +28,7 @@ const SECTIONS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, 
       ["cycle status", ["s"]],
       ["set status", ["1", "…", "6"]],
       ["next day / previous day", [">", "<"]],
+      ["work ↔ personal", ["A"]],
       ["plan for today", ["t"]],
       ["drop", ["d d"]],
       ["archive (undo in the toast)", ["⌫"]]

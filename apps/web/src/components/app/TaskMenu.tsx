@@ -29,6 +29,7 @@ import {
 import { useTaskActions } from "@/lib/queries"
 import { useUi } from "@/lib/store"
 import { cn } from "@/lib/utils"
+import { AreaDot } from "./Area"
 import { STATUS_META, StatusGlyph } from "./status"
 
 const KITS = {
@@ -126,6 +127,9 @@ export function TaskMenuItems({ task, kit }: { task: Task; kit: Kit }) {
           <Item onSelect={() => actions.setDay(task.id, null)}>inbox</Item>
         </SubContent>
       </Sub>
+      <Item onSelect={() => actions.setArea(task.id, task.area === "work" ? "personal" : "work")}>
+        <AreaDot area={task.area === "work" ? "personal" : "work"} /> move to {task.area === "work" ? "personal" : "work"} <Shortcut>A</Shortcut>
+      </Item>
       <Item onSelect={() => open(task.id)}>
         details <Shortcut>↵</Shortcut>
       </Item>

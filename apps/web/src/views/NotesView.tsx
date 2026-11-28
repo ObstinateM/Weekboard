@@ -1,7 +1,7 @@
 import { Archive as ArchiveIcon, CalendarDays, Plus, Share2, Users } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation, useParams, useSearch } from "wouter"
-import { fromDayKey, type Note, parseNote, relativeDay, shortDay, type Task, toDayKey } from "@weekboard/domain"
+import { AREAS, fromDayKey, type Note, parseNote, relativeDay, shortDay, type Task, toDayKey } from "@weekboard/domain"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
@@ -13,12 +13,13 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Spinner } from "@/components/ui/spinner"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { NoteText, Tokens } from "@/components/app/NoteText"
+import { AreaDot, AreaToggle } from "@/components/app/Area"
 import { ShareDialog } from "@/components/app/ShareDialog"
 import { StatusGlyph } from "@/components/app/status"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { useNewNote } from "@/hooks/useNewNote"
 import { useNoteActions, useNotes, useNoteTasks, useTasks } from "@/lib/queries"
-import { useUi } from "@/lib/store"
+import { useShownArea, useUi } from "@/lib/store"
 import { useToday } from "@/lib/today"
 import { cn } from "@/lib/utils"
 import { CodeText } from "@/components/app/CodeText"
@@ -31,6 +32,7 @@ export function NotesView() {
   const filter = useUi((s) => s.filter)
   const newNote = useNewNote()
   const today = useToday()
+  const showArea = useShownArea() === "all"
 
   const visible = useMemo(() => {
     const q = filter.trim().toLowerCase()
@@ -55,7 +57,10 @@ export function NotesView() {
           n.id === id && "border-border bg-card"
         )}
       >
-        <span className="truncate font-bold">{n.title || "untitled"}</span>
+        <span className="flex items-center gap-1.5 truncate font-bold">
+          {showArea && <AreaDot area={n.area} />}
+          {n.title || "untitled"}
+        </span>
         <span className="truncate text-[0.8rem] text-muted-foreground">
           {relativeDay(n.date, today)} · {n.time}
           {p.actions.length > 0 && ` · ${p.actions.length} action${p.actions.length > 1 ? "s" : ""}`}
@@ -211,6 +216,7 @@ function NoteEditor({ note }: { note: Note }) {
               className="h-6 w-24 border-none bg-transparent px-1 shadow-none dark:bg-transparent"
               aria-label="time"
             />
+            <AreaToggle label="area" size="sm" value={note.area} options={AREAS} onChange={(area) => actions.update.mutate({ id: note.id, patch: { area } })} />
           </>
         ) : (
           <span className="text-muted-foreground">

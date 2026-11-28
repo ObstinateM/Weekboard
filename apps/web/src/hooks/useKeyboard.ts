@@ -176,6 +176,20 @@ export function useKeyboard({ onNewNote }: { onNewNote: () => void }) {
         case "c":
           ui.capture()
           break
+        case "a":
+          ui.cycleArea()
+          break
+        case "A": {
+          const t = sel ? actions.find(sel) : undefined
+          if (t) {
+            stay()
+            actions.setArea(t.id, t.area === "work" ? "personal" : "work")
+          }
+          break
+        }
+        case "P":
+          ui.setScreenShare(!ui.screenShare)
+          break
         case "C": {
           const t = sel ? actions.find(sel) : undefined
           ui.capture(t?.day ? `^${t.day} ` : "")

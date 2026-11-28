@@ -11,11 +11,13 @@ import {
 } from "@/components/ui/command"
 import { logout } from "@/lib/api"
 import { useMe, useNotes, useSettings, useTasks, useViews } from "@/lib/queries"
-import { useUi } from "@/lib/store"
+import { type AreaFilter, useUi } from "@/lib/store"
 import { Keys } from "./Keys"
 import { StatusGlyph } from "./status"
 import { toggleTheme } from "./theme"
 import { CodeText } from "./CodeText"
+
+const AREA_FILTERS: ReadonlyArray<AreaFilter> = ["all", "work", "personal"]
 
 export function CommandPalette({ onNewNote }: { onNewNote: () => void }) {
   const overlay = useUi((s) => s.overlay)
@@ -25,6 +27,10 @@ export function CommandPalette({ onNewNote }: { onNewNote: () => void }) {
   const setBoard = useUi((s) => s.setBoard)
   const vim = useUi((s) => s.vim)
   const setVim = useUi((s) => s.setVim)
+  const area = useUi((s) => s.area)
+  const setArea = useUi((s) => s.setArea)
+  const screenShare = useUi((s) => s.screenShare)
+  const setScreenShare = useUi((s) => s.setScreenShare)
   const [, navigate] = useLocation()
   const { data: tasks = [] } = useTasks()
   const { data: notes = [] } = useNotes()
@@ -66,10 +72,24 @@ export function CommandPalette({ onNewNote }: { onNewNote: () => void }) {
           <CommandItem onSelect={() => run(onNewNote)}>
             new meeting note <Keys combo="n" className="ml-auto" />
           </CommandItem>
+          <CommandItem onSelect={() => run(() => setScreenShare(!screenShare))}>
+            screen sharing: turn {screenShare ? "off" : "on"} <Keys combo="P" className="ml-auto" />
+          </CommandItem>
+          {!screenShare &&
+            AREA_FILTERS.filter((a) => a !== area).map((a) => (
+              <CommandItem key={a} onSelect={() => run(() => setArea(a))}>
+                show {a === "all" ? "all areas" : `only ${a}`}
+              </CommandItem>
+            ))}
+          {me && (
+            <CommandItem onSelect={() => run(() => settings.mutate({ defaultArea: me.defaultArea === "work" ? "personal" : "work" }))}>
+              new tasks go to {me.defaultArea === "work" ? "personal" : "work"} by default
+            </CommandItem>
+          )}
           <CommandItem onSelect={() => run(toggleTheme)}>switch light / dark</CommandItem>
           <CommandItem onSelect={() => run(() => setVim(!vim))}>vim keys in notes: turn {vim ? "off" : "on"}</CommandItem>
           {me && (
-            <CommandItem onSelect={() => run(() => settings.mutate(me.carryMode === "auto" ? "tray" : "auto"))}>
+            <CommandItem onSelect={() => run(() => settings.mutate({ carryMode: me.carryMode === "auto" ? "tray" : "auto" }))}>
               unfinished tasks: {me.carryMode === "auto" ? "use a triage tray" : "roll into today"}
             </CommandItem>
           )}

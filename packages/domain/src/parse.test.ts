@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { addDays, matchesFilter, parseArea, parseDay, parseLine, parseNote, tokenAt } from "./index"
+import { addDays, filterArea, matchesFilter, parseArea, parseDay, parseLine, parseNote, tokenAt } from "./index"
 
 const today = "2026-09-25"
 
@@ -111,6 +111,15 @@ describe("matchesFilter", () => {
     expect(matchesFilter(task, "area:work #acme")).toBe(true)
     expect(matchesFilter(task, "~personal")).toBe(false)
     expect(matchesFilter(task, "area:p")).toBe(false)
+  })
+})
+
+describe("filterArea", () => {
+  it("finds the area a filter keeps", () => {
+    expect(filterArea("#launch ~work")).toBe("work")
+    expect(filterArea("area:pers @sam")).toBe("personal")
+    expect(filterArea("#launch")).toBeUndefined()
+    expect(filterArea("~home")).toBeUndefined()
   })
 })
 

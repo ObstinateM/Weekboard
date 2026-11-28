@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import {
   addDays,
   type ApiToken,
+  type Archive,
   type Area,
   type CarryMode,
   type History,
@@ -13,6 +14,7 @@ import {
   type NoteUpdate,
   relativeDay,
   type SavedView,
+  type SharedBoard,
   type Task,
   type TaskStatus,
   type TaskUpdate,
@@ -20,6 +22,7 @@ import {
   type ViewUpdate
 } from "@weekboard/domain"
 import { api } from "./api"
+import { type AreaFilter, useShownArea } from "./store"
 import { useToday } from "./today"
 
 export const keys = {
@@ -37,14 +40,41 @@ export const keys = {
 }
 
 export const useMe = () => useQuery({ queryKey: keys.me, queryFn: () => api((c) => c.me.get()), retry: false, staleTime: 60_000 })
-export const useTasks = () => useQuery({ queryKey: keys.tasks, queryFn: () => api((c) => c.tasks.list()) })
-export const useNotes = () => useQuery({ queryKey: keys.notes, queryFn: () => api((c) => c.notes.list()) })
+// The area filter applies here, on read, so every view, count and search sees the same tasks and notes.
+// The cache keeps everything: mutations and optimistic updates never need to know about the filter.
+type WithArea = { readonly area: Area }
+const keepArea = <A extends WithArea>(area: AreaFilter) => (list: ReadonlyArray<A>) => (area === "all" ? list : list.filter((x) => x.area === area))
+const SELECT_TASKS = { all: undefined, work: keepArea<Task>("work"), personal: keepArea<Task>("personal") }
+const SELECT_NOTES = { all: undefined, work: keepArea<Note>("work"), personal: keepArea<Note>("personal") }
+const historyIn = (area: Area) => (h: History) => {
+  const tasks = h.tasks.filter((t) => t.area === area)
+  const ids = new Set(tasks.map((t) => t.id))
+  return { ...h, tasks, events: h.events.filter((e) => ids.has(e.taskId)) } as History
+}
+const SELECT_HISTORY = { all: undefined, work: historyIn("work"), personal: historyIn("personal") }
+const archiveIn = (area: Area) => (a: Archive) => ({ ...a, tasks: a.tasks.filter((t) => t.area === area), notes: a.notes.filter((n) => n.area === area) }) as Archive
+const SELECT_ARCHIVE = { all: undefined, work: archiveIn("work"), personal: archiveIn("personal") }
+const boardIn = (area: Area) => (b: SharedBoard) => ({ ...b, tasks: b.tasks.filter((t) => t.area === area) }) as SharedBoard
+const SELECT_BOARD = { all: undefined, work: boardIn("work"), personal: boardIn("personal") }
+
+export const useTasks = () => useQuery({ queryKey: keys.tasks, queryFn: () => api((c) => c.tasks.list()), select: SELECT_TASKS[useShownArea()] })
+export const useNotes = () => useQuery({ queryKey: keys.notes, queryFn: () => api((c) => c.notes.list()), select: SELECT_NOTES[useShownArea()] })
 export const useViews = () => useQuery({ queryKey: keys.views, queryFn: () => api((c) => c.views.list()) })
 export const useNoteTasks = (id: string | null, enabled: boolean) =>
-  useQuery({ queryKey: keys.noteTasks(id ?? ""), queryFn: () => api((c) => c.notes.tasks({ params: { id: id! } })), enabled: enabled && !!id })
-export const useArchive = () => useQuery({ queryKey: keys.archive, queryFn: () => api((c) => c.archive.list()) })
+  useQuery({
+    queryKey: keys.noteTasks(id ?? ""),
+    queryFn: () => api((c) => c.notes.tasks({ params: { id: id! } })),
+    enabled: enabled && !!id,
+    select: SELECT_TASKS[useShownArea()]
+  })
+export const useArchive = () => useQuery({ queryKey: keys.archive, queryFn: () => api((c) => c.archive.list()), select: SELECT_ARCHIVE[useShownArea()] })
 export const useHistory = (from: string, to: string) =>
-  useQuery({ queryKey: keys.history(from, to), queryFn: () => api((c) => c.tasks.history({ query: { from, to } })), placeholderData: (prev) => prev })
+  useQuery({
+    queryKey: keys.history(from, to),
+    queryFn: () => api((c) => c.tasks.history({ query: { from, to } })),
+    placeholderData: (prev) => prev,
+    select: SELECT_HISTORY[useShownArea()]
+  })
 
 export const useTaskEvents = (id: string) => useQuery({ queryKey: keys.taskEvents(id), queryFn: () => api((c) => c.tasks.events({ params: { id } })) })
 
@@ -58,16 +88,17 @@ const mapHistories = (qc: ReturnType<typeof useQueryClient>, f: (tasks: Readonly
 export const useTaskPool = () => {
   const qc = useQueryClient()
   const { data: tasks = [] } = useTasks()
+  const area = useShownArea()
   const [version, bump] = useReducer((n: number) => n + 1, 0)
   useEffect(() => qc.getQueryCache().subscribe((e) => e.query.queryKey[0] === "history" && e.type === "updated" && bump()), [qc])
   return useMemo(() => {
     const ids = new Set(tasks.map((t) => t.id))
-    return [...tasks, ...historyTasks(qc).filter((t) => !ids.has(t.id) && ids.add(t.id))]
-  }, [tasks, qc, version])
+    return [...tasks, ...historyTasks(qc).filter((t) => (area === "all" || t.area === area) && !ids.has(t.id) && ids.add(t.id))]
+  }, [tasks, qc, version, area])
 }
 
 export const useSharedBoard = (id: string | null) =>
-  useQuery({ queryKey: keys.board(id ?? ""), queryFn: () => api((c) => c.views.board({ params: { id: id! } })), enabled: !!id })
+  useQuery({ queryKey: keys.board(id ?? ""), queryFn: () => api((c) => c.views.board({ params: { id: id! } })), enabled: !!id, select: SELECT_BOARD[useShownArea()] })
 
 const byFrequency = (lists: ReadonlyArray<ReadonlyArray<string>>) => {
   const counts = new Map<string, number>()
@@ -230,6 +261,15 @@ export const useTaskActions = () => {
     [patch, today]
   )
 
+  const setArea = useCallback(
+    (id: string, area: Area) => {
+      const t = find(id)
+      if (!t || t.area === area) return
+      void patch(id, { area }).then(() => toast(`→ ${area} · ${t.title}`, { action: { label: "undo", onClick: () => void patch(id, { area: t.area }) } }))
+    },
+    [patch]
+  )
+
   const push = useCallback(
     (id: string, dir: 1 | -1) => {
       const t = find(id)
@@ -257,6 +297,7 @@ export const useTaskActions = () => {
     toggleDone,
     cycle,
     setDay,
+    setArea,
     push,
     archive,
     create: createMutation.mutateAsync,
@@ -295,7 +336,7 @@ export const useRollover = () => {
 export const useSettings = () => {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (carryMode: CarryMode) => api((c) => c.me.settings({ payload: { carryMode } })),
+    mutationFn: (settings: { carryMode?: CarryMode; defaultArea?: Area }) => api((c) => c.me.settings({ payload: settings })),
     onSuccess: (me) => qc.setQueryData(keys.me, me),
     onError: errorToast
   })
@@ -343,7 +384,7 @@ export const useNoteActions = () => {
       mutationFn: ({ id, patch }: { id: string; patch: NoteUpdate }) => api((c) => c.notes.update({ params: { id }, payload: patch })),
       onSuccess: (n, v) => {
         setNote(n)
-        if (v.patch.text !== undefined || v.patch.date !== undefined) refreshTasks()
+        if (v.patch.text !== undefined || v.patch.date !== undefined || v.patch.area !== undefined) refreshTasks()
       },
       onError: errorToast
     }),

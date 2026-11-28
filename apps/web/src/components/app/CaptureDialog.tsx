@@ -16,7 +16,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Kbd } from "@/components/ui/kbd"
 import { useKnownTokens, useTaskActions } from "@/lib/queries"
-import { useUi } from "@/lib/store"
+import { shownArea, useUi } from "@/lib/store"
 import { reveal } from "@/lib/spatial"
 import { CodeText } from "./CodeText"
 import { STATUS_META } from "./status"
@@ -75,6 +75,7 @@ export function CaptureDialog() {
   const setOverlay = useUi((s) => s.setOverlay)
   const select = useUi((s) => s.select)
   const setFlash = useUi((s) => s.setFlash)
+  const shown = useUi(shownArea)
   const actions = useTaskActions()
   const [value, setValue] = useState("")
   const [caret, setCaret] = useState(0)
@@ -128,7 +129,8 @@ export function CaptureDialog() {
     const task = await actions.create({
       title: parsed.title,
       status: parsed.status,
-      area: parsed.area,
+      // A ~area in the line wins, then the area on screen; with everything shown the server uses the default.
+      area: parsed.area ?? (shown === "all" ? undefined : shown),
       day: parsed.day === undefined ? null : parsed.day,
       tags: parsed.tags,
       people: parsed.people

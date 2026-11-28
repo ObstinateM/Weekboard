@@ -1,5 +1,5 @@
 import { Archive, CalendarCheck2, ChevronsUpDown, Eye, History, KanbanSquare, KeyRound, Keyboard, LogOut, Moon, NotebookPen, Plus, Search, Trash2, Users } from "lucide-react"
-import type { ReactNode } from "react"
+import { type ReactNode, useEffect } from "react"
 import { Link, useLocation } from "wouter"
 import { isClosed, relativeDay } from "@weekboard/domain"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -48,11 +48,13 @@ import { logout } from "@/lib/api"
 import { useMe, useNotes, useSettings, useTaskActions, useTasks, useViewActions, useViews } from "@/lib/queries"
 import { useUi } from "@/lib/store"
 import { ApiTokensDialog } from "./ApiTokensDialog"
+import { AreaDot, AreaFilterSwitch, ScreenShareBanner, ScreenShareButton } from "./Area"
 import { CaptureDialog } from "./CaptureDialog"
 import { CommandPalette } from "./CommandPalette"
 import { HelpDialog } from "./HelpDialog"
 import { TaskSheet } from "./TaskSheet"
 import { toggleTheme } from "./theme"
+import { cn } from "@/lib/utils"
 
 const NAV = [
   { href: "/", label: "today", icon: CalendarCheck2, keys: "g t" },
@@ -79,6 +81,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const setOverlay = useUi((s) => s.setOverlay)
   const vim = useUi((s) => s.vim)
   const setVim = useUi((s) => s.setVim)
+  const screenShare = useUi((s) => s.screenShare)
+
+  useEffect(() => {
+    document.title = screenShare ? "weekboard · work" : "weekboard"
+  }, [screenShare])
 
   const newNote = useNewNote()
 
@@ -199,9 +206,23 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <DropdownMenuSub>
                     <DropdownMenuSubTrigger>unfinished tasks</DropdownMenuSubTrigger>
                     <DropdownMenuSubContent className="w-56">
-                      <DropdownMenuRadioGroup value={me?.carryMode ?? "auto"} onValueChange={(v) => settings.mutate(v as "auto" | "tray")}>
+                      <DropdownMenuRadioGroup value={me?.carryMode ?? "auto"} onValueChange={(v) => settings.mutate({ carryMode: v as "auto" | "tray" })}>
                         <DropdownMenuRadioItem value="auto">roll into today</DropdownMenuRadioItem>
                         <DropdownMenuRadioItem value="tray">wait in a triage tray</DropdownMenuRadioItem>
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>new tasks go to</DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className="w-56">
+                      <DropdownMenuLabel className="text-[0.8rem] font-normal text-muted-foreground">when all is shown; otherwise the shown area</DropdownMenuLabel>
+                      <DropdownMenuRadioGroup value={me?.defaultArea ?? "work"} onValueChange={(v) => settings.mutate({ defaultArea: v as "work" | "personal" })}>
+                        <DropdownMenuRadioItem value="work">
+                          <AreaDot area="work" /> work
+                        </DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="personal">
+                          <AreaDot area="personal" /> personal
+                        </DropdownMenuRadioItem>
                       </DropdownMenuRadioGroup>
                     </DropdownMenuSubContent>
                   </DropdownMenuSub>
@@ -230,7 +251,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Sidebar>
 
       <SidebarInset className="min-w-0 bg-transparent">
-        <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background/85 px-3 backdrop-blur-md sm:px-4">
+        <ScreenShareBanner />
+        <header className={cn("sticky z-20 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background/85 px-3 backdrop-blur-md sm:px-4", screenShare ? "top-10" : "top-0")}>
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
           <Breadcrumb className="hidden sm:block">
@@ -242,7 +264,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
+          <AreaFilterSwitch />
           <div className="ml-auto flex items-center gap-2">
+            <ScreenShareButton />
             <InputGroup className="h-8 w-44 transition-[width] duration-200 focus-within:w-64 sm:w-56 sm:focus-within:w-72">
               <InputGroupAddon>
                 <Search />

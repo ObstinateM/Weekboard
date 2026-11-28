@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useTaskActions } from "@/lib/queries"
-import { useUi } from "@/lib/store"
+import { useShownArea, useUi } from "@/lib/store"
+import { AreaDot } from "./Area"
 import { cn } from "@/lib/utils"
 import { STATUS_META, StatusGlyph } from "./status"
 import { CodeText } from "./CodeText"
@@ -29,6 +30,7 @@ export function TaskCard({ task, all, showDay, showSource = true, readOnly, dim 
   const open = useUi((s) => s.open)
   const actions = useTaskActions()
   const { today } = actions
+  const showArea = useShownArea() === "all"
 
   const deps = task.deps.map((id) => all.find((t) => t.id === id)).filter((t): t is Task => !!t)
   const openDeps = deps.filter((d) => !isClosed(d.status))
@@ -93,6 +95,7 @@ export function TaskCard({ task, all, showDay, showSource = true, readOnly, dim 
 
       <div className="min-w-0 flex-1">
         <div className="leading-snug break-words">
+          {showArea && <AreaDot area={task.area} className="mr-1.5 mb-0.5 align-middle" />}
           <span className={cn("strike", closed && "text-muted-foreground")} data-on={closed}>
             <CodeText text={task.title} />
           </span>

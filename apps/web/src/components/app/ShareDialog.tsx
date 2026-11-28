@@ -1,5 +1,5 @@
 import { Check, Copy, X } from "lucide-react"
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 import type { Share } from "@weekboard/domain"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -21,6 +21,8 @@ interface Props {
   onShare: (email: string) => Promise<unknown>
   onUnshare: (email: string) => void
   onPublic: (enabled: boolean) => void
+  /** Shown above the people list, e.g. when a board would show personal tasks. */
+  warning?: ReactNode
 }
 
 const initials = (s: string) =>
@@ -31,7 +33,7 @@ const initials = (s: string) =>
     .map((w) => w[0]?.toUpperCase())
     .join("")
 
-export function ShareDialog({ open, onOpenChange, title, kind, shares, publicUrl, onShare, onUnshare, onPublic }: Props) {
+export function ShareDialog({ open, onOpenChange, title, kind, shares, publicUrl, onShare, onUnshare, onPublic, warning }: Props) {
   const { data: me } = useMe()
   const [email, setEmail] = useState("")
   const [copied, setCopied] = useState(false)
@@ -56,6 +58,11 @@ export function ShareDialog({ open, onOpenChange, title, kind, shares, publicUrl
             {kind === "note" ? "people you add can read this note, its decisions and its actions." : "people you add see this board live, filtered the way you saved it."}
           </DialogDescription>
         </DialogHeader>
+        {warning && (
+          <p role="alert" className="rounded-md border border-st-waiting/50 bg-st-waiting/5 px-3 py-2 text-[0.9rem] text-st-waiting">
+            {warning}
+          </p>
+        )}
 
         <div className="flex flex-col">
           {me && (

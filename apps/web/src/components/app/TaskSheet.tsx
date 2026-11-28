@@ -1,6 +1,6 @@
 import { Archive, CalendarDays, X } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { addDays, fromDayKey, isClosed, relativeDay, shortDay, type Task, type TaskEvent, TASK_STATUSES, toDayKey } from "@weekboard/domain"
+import { addDays, AREAS, fromDayKey, isClosed, relativeDay, shortDay, type Task, type TaskEvent, TASK_STATUSES, toDayKey } from "@weekboard/domain"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
@@ -14,6 +14,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useKnownTokens, useTaskActions, useTaskEvents, useTaskPool } from "@/lib/queries"
 import { useUi } from "@/lib/store"
 import { cn } from "@/lib/utils"
+import { AreaToggle } from "./Area"
 import { STATUS_META, StatusGlyph } from "./status"
 import { CodeText } from "./CodeText"
 import { TokenField } from "./TokenField"
@@ -134,6 +135,11 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
+        </Field>
+
+        <Field>
+          <FieldLabel className="label">area</FieldLabel>
+          <AreaToggle label="area" size="sm" value={task.area} options={AREAS} onChange={(v) => actions.setArea(task.id, v)} />
         </Field>
 
         <Field>

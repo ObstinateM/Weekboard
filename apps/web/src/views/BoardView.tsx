@@ -1,7 +1,7 @@
 import { Bookmark, Presentation, Share2, X } from "lucide-react"
 import { useMemo, useRef, useState } from "react"
 import { useParams } from "wouter"
-import { GROUP_BYS, type GroupBy, isClosed, shortDay, type Task } from "@weekboard/domain"
+import { filterArea, GROUP_BYS, type GroupBy, isClosed, shortDay, type Task } from "@weekboard/domain"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -20,15 +20,18 @@ import { ShareDialog } from "@/components/app/ShareDialog"
 import { STATUS_META } from "@/components/app/status"
 import { TaskCard } from "@/components/app/TaskCard"
 import { useSharedBoard, useTaskActions, useTasks, useViewActions, useViews } from "@/lib/queries"
-import { useUi } from "@/lib/store"
+import { type AreaFilter, shownArea, useUi } from "@/lib/store"
 import { useToday } from "@/lib/today"
 import { cn } from "@/lib/utils"
 import { groupTasks, visibleTasks } from "./board"
+
+const withArea = (filter: string, area: AreaFilter) => (area === "all" || filterArea(filter) ? filter : `${filter} ~${area}`.trim())
 
 export function BoardView() {
   const { data: tasks, isPending } = useTasks()
   const { data: views = [] } = useViews()
   const ui = useUi()
+  const shown = shownArea(ui)
   const actions = useTaskActions()
   const viewActions = useViewActions()
   const [saveOpen, setSaveOpen] = useState(false)
@@ -135,7 +138,8 @@ export function BoardView() {
         onOpenChange={setSaveOpen}
         onSave={(name) =>
           viewActions.create.mutate(
-            { name, groupBy: ui.groupBy, filter: ui.filter, hideDone: ui.hideDone, blockersOnly: ui.blockersOnly },
+            // Save what is on screen: an area shown alone goes into the filter, unless the filter already names one.
+            { name, groupBy: ui.groupBy, filter: withArea(ui.filter, shown), hideDone: ui.hideDone, blockersOnly: ui.blockersOnly },
             {
               onSuccess: (v) => {
                 ui.setBoard({ activeViewId: v.id })
@@ -156,6 +160,11 @@ export function BoardView() {
           onShare={(email) => viewActions.share.mutateAsync({ id: activeView.id, email })}
           onUnshare={(email) => viewActions.unshare.mutate({ id: activeView.id, email })}
           onPublic={(enabled) => viewActions.publicLink.mutate({ id: activeView.id, enabled })}
+          warning={
+            filterArea(activeView.filter) === undefined ? (
+              <>this board's filter has no area, so it shows personal tasks too. add <code className="code">~work</code> to its filter to share work only.</>
+            ) : undefined
+          }
         />
       )}
     </div>
