@@ -27,6 +27,8 @@ export function CommandPalette({ onNewNote }: { onNewNote: () => void }) {
   const setBoard = useUi((s) => s.setBoard)
   const vim = useUi((s) => s.vim)
   const setVim = useUi((s) => s.setVim)
+  const keyHints = useUi((s) => s.keyHints)
+  const setKeyHints = useUi((s) => s.setKeyHints)
   const area = useUi((s) => s.area)
   const setArea = useUi((s) => s.setArea)
   const screenShare = useUi((s) => s.screenShare)
@@ -45,62 +47,63 @@ export function CommandPalette({ onNewNote }: { onNewNote: () => void }) {
 
   return (
     <CommandDialog open={overlay === "palette"} onOpenChange={(o) => !o && setOverlay(null)} showCloseButton={false} className="top-[18%] translate-y-0 sm:max-w-xl">
-      <CommandInput placeholder=":command, task or note…" />
+      <CommandInput placeholder="Type a command, task or note…" />
       <CommandList className="max-h-[55vh] scrollbar-thin">
-        <CommandEmpty>nothing matches</CommandEmpty>
-        <CommandGroup heading="go">
+        <CommandEmpty>Nothing matches</CommandEmpty>
+        <CommandGroup heading="Go to">
           <CommandItem onSelect={() => run(() => navigate("/"))}>
-            today <Keys combo="g t" className="ml-auto" />
+            Today <Keys always combo="g t" className="ml-auto" />
           </CommandItem>
           <CommandItem onSelect={() => run(() => navigate("/board"))}>
-            board <Keys combo="g b" className="ml-auto" />
+            Board <Keys always combo="g b" className="ml-auto" />
           </CommandItem>
           <CommandItem onSelect={() => run(() => navigate("/history"))}>
-            history <Keys combo="g h" className="ml-auto" />
+            History <Keys always combo="g h" className="ml-auto" />
           </CommandItem>
           <CommandItem onSelect={() => run(() => navigate("/notes"))}>
-            notes <Keys combo="g n" className="ml-auto" />
+            Meeting notes <Keys always combo="g n" className="ml-auto" />
           </CommandItem>
           <CommandItem onSelect={() => run(() => navigate("/archive"))}>
-            archive <Keys combo="g a" className="ml-auto" />
+            Archive <Keys always combo="g a" className="ml-auto" />
           </CommandItem>
         </CommandGroup>
-        <CommandGroup heading="do">
+        <CommandGroup heading="Actions">
           <CommandItem onSelect={() => run(() => capture())}>
-            new task <Keys combo="c" className="ml-auto" />
+            New task <Keys always combo="c" className="ml-auto" />
           </CommandItem>
           <CommandItem onSelect={() => run(onNewNote)}>
-            new meeting note <Keys combo="n" className="ml-auto" />
+            New meeting note <Keys always combo="n" className="ml-auto" />
           </CommandItem>
           <CommandItem onSelect={() => run(() => setScreenShare(!screenShare))}>
-            screen sharing: turn {screenShare ? "off" : "on"} <Keys combo="P" className="ml-auto" />
+            Screen sharing: turn {screenShare ? "off" : "on"} <Keys always combo="P" className="ml-auto" />
           </CommandItem>
           {!screenShare &&
             AREA_FILTERS.filter((a) => a !== area).map((a) => (
               <CommandItem key={a} onSelect={() => run(() => setArea(a))}>
-                show {a === "all" ? "all areas" : `only ${a}`}
+                Show {a === "all" ? "all areas" : `only ${a}`}
               </CommandItem>
             ))}
           {me && (
             <CommandItem onSelect={() => run(() => settings.mutate({ defaultArea: me.defaultArea === "work" ? "personal" : "work" }))}>
-              new tasks go to {me.defaultArea === "work" ? "personal" : "work"} by default
+              New tasks go to {me.defaultArea === "work" ? "personal" : "work"} by default
             </CommandItem>
           )}
-          <CommandItem onSelect={() => run(toggleTheme)}>switch light / dark</CommandItem>
-          <CommandItem onSelect={() => run(() => setVim(!vim))}>vim keys in notes: turn {vim ? "off" : "on"}</CommandItem>
+          <CommandItem onSelect={() => run(() => setKeyHints(!keyHints))}>Keyboard hints: turn {keyHints ? "off" : "on"}</CommandItem>
+          <CommandItem onSelect={() => run(toggleTheme)}>Switch light / dark</CommandItem>
+          <CommandItem onSelect={() => run(() => setVim(!vim))}>Vim keys in notes: turn {vim ? "off" : "on"}</CommandItem>
           {me && (
             <CommandItem onSelect={() => run(() => settings.mutate({ carryMode: me.carryMode === "auto" ? "tray" : "auto" }))}>
-              unfinished tasks: {me.carryMode === "auto" ? "use a triage tray" : "roll into today"}
+              Unfinished tasks: {me.carryMode === "auto" ? "use a triage tray" : "roll into today"}
             </CommandItem>
           )}
           <CommandItem onSelect={() => run(() => setOverlay("help"))}>
-            keys <Keys combo="?" className="ml-auto" />
+            Keyboard shortcuts <Keys always combo="?" className="ml-auto" />
           </CommandItem>
-          <CommandItem onSelect={() => run(() => setOverlay("api-tokens"))}>api tokens for agents and scripts</CommandItem>
-          <CommandItem onSelect={() => run(() => void logout())}>sign out</CommandItem>
+          <CommandItem onSelect={() => run(() => setOverlay("api-tokens"))}>API tokens for agents and scripts</CommandItem>
+          <CommandItem onSelect={() => run(() => void logout())}>Sign out</CommandItem>
         </CommandGroup>
         {views.length > 0 && (
-          <CommandGroup heading="views">
+          <CommandGroup heading="Views">
             {views.map((v) => (
               <CommandItem
                 key={v.id}
@@ -119,7 +122,7 @@ export function CommandPalette({ onNewNote }: { onNewNote: () => void }) {
           </CommandGroup>
         )}
         <CommandSeparator />
-        <CommandGroup heading="tasks">
+        <CommandGroup heading="Tasks">
           {tasks
             .filter((t) => !isClosed(t.status))
             .map((t) => (
@@ -130,10 +133,10 @@ export function CommandPalette({ onNewNote }: { onNewNote: () => void }) {
               </CommandItem>
             ))}
         </CommandGroup>
-        <CommandGroup heading="notes">
+        <CommandGroup heading="Notes">
           {notes.map((n) => (
             <CommandItem key={n.id} value={`note ${n.title} ${n.date} ${n.id}`} onSelect={() => run(() => navigate(`/notes/${n.id}`))}>
-              <span className="truncate">{n.title || "untitled"}</span>
+              <span className="truncate">{n.title || "Untitled"}</span>
               <span className="ml-auto shrink-0 text-muted-foreground">{n.date}</span>
             </CommandItem>
           ))}

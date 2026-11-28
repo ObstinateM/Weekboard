@@ -40,6 +40,7 @@ type Summary = PeriodSummary<Task, Note>
 
 const HEAT = ["bg-muted/40", "bg-st-done/15", "bg-st-done/30", "bg-st-done/55", "bg-st-done/80 text-primary-foreground"] as const
 const heat = (done: number, max: number) => (done === 0 ? 0 : Math.min(4, Math.ceil((done / Math.max(max, 1)) * 4)))
+const UNIT_LABEL = { day: "Day", week: "Week", month: "Month" } as const
 const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0] as const
 
 export function HistoryView() {
@@ -64,7 +65,7 @@ export function HistoryView() {
     <div className="mx-auto flex max-w-6xl flex-col gap-5 p-4 sm:p-6">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className="text-[1.6rem] leading-none font-bold tracking-tight">
-          history<span className="animate-caret text-primary">_</span>
+          History<span className="animate-caret text-primary">_</span>
         </h1>
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="icon-sm" aria-label="previous period" onClick={() => go(shiftPeriod(period, -1))}>
@@ -91,13 +92,13 @@ export function HistoryView() {
           >
             {(["day", "week", "month"] as const).map((u) => (
               <ToggleGroupItem key={u} value={u} className="px-3">
-                {u}
+                {UNIT_LABEL[u]}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
           <RangePicker period={period} onPick={go} />
           <Button variant="ghost" size="sm" onClick={() => go(periodFor(period.unit === "range" ? "month" : period.unit, today))}>
-            now
+            Now
           </Button>
         </div>
       </div>
@@ -129,7 +130,7 @@ function RangePicker({ period, onPick }: { period: Period; onPick: (p: Period) =
     >
       <PopoverTrigger asChild>
         <Button variant={period.unit === "range" ? "secondary" : "outline"} size="sm" className="gap-1.5">
-          <CalendarRange /> range
+          <CalendarRange /> Range
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="end">
@@ -143,7 +144,7 @@ function RangePicker({ period, onPick }: { period: Period; onPick: (p: Period) =
         />
         <div className="flex items-center justify-end gap-2 border-t border-border p-2">
           <span className="mr-auto px-1 text-[0.8rem] text-muted-foreground">
-            {range?.from && range.to ? `${diffDays(toDayKey(range.from), toDayKey(range.to)) + 1} days` : "pick a start and an end"}
+            {range?.from && range.to ? `${diffDays(toDayKey(range.from), toDayKey(range.to)) + 1} days` : "Pick a start and an end"}
           </span>
           <Button
             size="sm"
@@ -153,7 +154,7 @@ function RangePicker({ period, onPick }: { period: Period; onPick: (p: Period) =
               setOpen(false)
             }}
           >
-            show
+            Show
           </Button>
         </div>
       </PopoverContent>
@@ -174,9 +175,9 @@ function PeriodDetail({ period, summary, pool, today, onPick }: { period: Period
         <div className="flex flex-col gap-6">
           <Heatmap period={period} summary={summary} today={today} onPick={(d) => onPick(periodFor("day", d))} />
           <section aria-label="done by day">
-            <h2 className="label rule mb-1.5">done by day</h2>
+            <h2 className="label rule mb-1.5">Done by day</h2>
             {active.length === 0 ? (
-              <Hint>nothing closed in this period</Hint>
+              <Hint>Nothing closed in this period</Hint>
             ) : (
               <div className="flex flex-col gap-4">
                 {active.map(([day, rec]) => (
@@ -202,11 +203,11 @@ function PeriodDetail({ period, summary, pool, today, onPick }: { period: Period
           </section>
         </div>
         <aside className="flex flex-col gap-6">
-          <Breakdown title="projects" rows={summary.tags} total={summary.done} empty="no tags on the work done" />
-          <Breakdown title="people" rows={summary.people} total={summary.done} empty="nobody mentioned" />
+          <Breakdown title="Projects" label="projects" rows={summary.tags} total={summary.done} empty="No tags on the work done" />
+          <Breakdown title="People" label="people" rows={summary.people} total={summary.done} empty="Nobody mentioned" />
           {leftOpen.length > 0 && (
             <section data-col="history-open" aria-label="left open">
-              <h2 className="label rule mb-1.5">left open · {leftOpen.length}</h2>
+              <h2 className="label rule mb-1.5">Left open · {leftOpen.length}</h2>
               <div className="flex flex-col gap-1">
                 {leftOpen.map((t) => (
                   <TaskCard key={t.id} task={t} all={pool} showDay />
@@ -216,7 +217,7 @@ function PeriodDetail({ period, summary, pool, today, onPick }: { period: Period
           )}
           {dropped.length > 0 && (
             <section data-col="history-dropped" aria-label="dropped">
-              <h2 className="label rule mb-1.5">dropped · {dropped.length}</h2>
+              <h2 className="label rule mb-1.5">Dropped · {dropped.length}</h2>
               <div className="flex flex-col gap-1">
                 {dropped.map((t) => (
                   <TaskCard key={t.id} task={t} all={pool} showDay dim />
@@ -248,20 +249,20 @@ function DayDetail({ day, summary, month, pool, today, onPick }: { day: string; 
         {nothing ? (
           <Empty className="border-none p-6">
             <EmptyHeader>
-              <EmptyTitle className="text-[1.1rem]">{day > today ? "nothing planned yet" : "nothing recorded"}</EmptyTitle>
+              <EmptyTitle className="text-[1.1rem]">{day > today ? "Nothing planned yet" : "Nothing recorded"}</EmptyTitle>
               <EmptyDescription>
-                step through days with <Kbd>[</Kbd> <Kbd>]</Kbd>
+                Step through days with <Kbd>[</Kbd> <Kbd>]</Kbd>
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
           <div className="flex flex-col gap-4">
-            <CardList col="history-done" title="done" tasks={rec.done} pool={pool} />
-            <CardList col="history-open" title={day < today ? "left open" : "planned"} tasks={open} pool={pool} showDay={day < today} />
-            <CardList col="history-dropped" title="dropped" tasks={rec.dropped} pool={pool} dim />
+            <CardList col="history-done" title="Done" tasks={rec.done} pool={pool} />
+            <CardList col="history-open" title={day < today ? "Left open" : "Planned"} tasks={open} pool={pool} showDay={day < today} />
+            <CardList col="history-dropped" title="Dropped" tasks={rec.dropped} pool={pool} dim />
             {rec.notes.length > 0 && (
               <div>
-                <h3 className="label rule mb-1.5">meetings · {rec.notes.length}</h3>
+                <h3 className="label rule mb-1.5">Meetings · {rec.notes.length}</h3>
                 <div className="flex flex-col gap-1">
                   {[...rec.notes].sort((a, b) => a.time.localeCompare(b.time)).map((n) => (
                     <Link
@@ -270,7 +271,7 @@ function DayDetail({ day, summary, month, pool, today, onPick }: { day: string; 
                       className="flex items-center gap-3 rounded-md border border-transparent px-2 py-1.5 transition-colors hover:border-border hover:bg-card"
                     >
                       <span className="w-11 shrink-0 text-muted-foreground">{n.time}</span>
-                      <span className="min-w-0 flex-1 truncate">{n.title || "untitled"}</span>
+                      <span className="min-w-0 flex-1 truncate">{n.title || "Untitled"}</span>
                     </Link>
                   ))}
                 </div>
@@ -307,13 +308,13 @@ function CardList({ col, title, tasks, pool, dim, showDay }: { col: string; titl
 
 function Stats({ summary, pastDays }: { summary: Summary; pastDays: number }) {
   const items: ReadonlyArray<readonly [string, string | number, string?]> = [
-    ["done", summary.done],
-    ["per active day", summary.activeDays ? (summary.done / summary.activeDays).toFixed(1) : "—"],
-    ["active days", `${summary.activeDays}/${pastDays}`],
-    ["meetings", summary.notes],
-    ["dropped", summary.dropped],
-    ["left open", summary.leftOpen],
-    ["best day", summary.bestDay ? `${summary.bestDay.done}` : "—", summary.bestDay ? shortDay(summary.bestDay.day) : undefined]
+    ["Done", summary.done],
+    ["Per active day", summary.activeDays ? (summary.done / summary.activeDays).toFixed(1) : "—"],
+    ["Active days", `${summary.activeDays}/${pastDays}`],
+    ["Meetings", summary.notes],
+    ["Dropped", summary.dropped],
+    ["Left open", summary.leftOpen],
+    ["Best day", summary.bestDay ? `${summary.bestDay.done}` : "—", summary.bestDay ? shortDay(summary.bestDay.day) : undefined]
   ]
   return (
     <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4 lg:grid-cols-7" aria-label="summary">
@@ -393,22 +394,22 @@ function Heatmap({
         </div>
       ))}
       <div className="mt-1 flex items-center gap-1.5 px-1 text-[0.75rem] text-muted-foreground">
-        less
+        Less
         {HEAT.map((c) => (
           <span key={c} className={cn("size-3 rounded-[2px]", c)} />
         ))}
-        more
-        <span className="ml-3 size-1.5 rounded-full bg-st-doing" /> meeting
+        More
+        <span className="ml-3 size-1.5 rounded-full bg-st-doing" /> Meeting
       </div>
     </div>
   )
 }
 
-function Breakdown({ title, rows, total, empty }: { title: string; rows: ReadonlyArray<readonly [string, number]>; total: number; empty: string }) {
+function Breakdown({ title, label, rows, total, empty }: { title: string; label: string; rows: ReadonlyArray<readonly [string, number]>; total: number; empty: string }) {
   const top = rows.slice(0, 8)
   const max = top[0]?.[1] ?? 1
   return (
-    <section aria-label={title}>
+    <section aria-label={label}>
       <h2 className="label rule mb-1.5">{title}</h2>
       {top.length === 0 ? (
         <Hint>{empty}</Hint>

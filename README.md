@@ -1,6 +1,6 @@
 # weekboard
 
-A keyboard-first planner for your week. Tasks exist once, and the days, the board and your meeting notes are views onto them. Unfinished work carries over on its own, action items from a meeting become tasks as you type them, and the board shows what is blocked and by what.
+A planner for your week, quick with the keyboard and plain with the mouse. Tasks exist once, and the days, the board and your meeting notes are views onto them. Unfinished work carries over on its own, action items from a meeting become tasks as you type them, and the board shows what is blocked and by what.
 
 ![Today view](docs/today.png)
 
@@ -8,10 +8,13 @@ A keyboard-first planner for your week. Tasks exist once, and the days, the boar
 
 A to-do list in a document fails at the same places every week: you copy yesterday's leftovers into today by hand, meeting notes and tasks blur together, and a task has nowhere to keep a status or a note. Weekboard fixes that:
 
-- **Days are views, not containers.** A task has a day. When the day passes without it being done, it rolls into today with a `↻` counter, or waits in a triage tray if you prefer to decide yourself.
+- **Days are views, not containers.** A task has a day. When the day passes without it being done, it rolls into today with a "carried over" counter, or waits in a triage tray if you prefer to decide yourself.
+- **Today puts started work first.** In progress, then to do, then what waits on someone else; the inbox, meetings and the next days sit on the side.
+- **Work and personal, apart.** Every task and note is work or personal. Show one, the other or both, and turn on screen sharing before a call: only work shows, everywhere, until you turn it off.
+- **Descriptions that read well.** A task's description is markdown, with `- [ ]` steps you tick off and a counter on the card.
 - **Meeting notes produce tasks.** In a note, a line starting with `!` is a decision and a line starting with `>` becomes a task, linked back to the meeting. Edit the line and the task follows.
 - **A board you can group any way.** By project, person, status or day, with dependency arrows, a "blockers only" filter, saved views and a full-screen present mode for stand-ups.
-- **Built for the keyboard.** `h j k l` move between cards by their position on screen, one key sets a status or moves a day, and a command palette covers the rest. Everything also works with the mouse, including drag and drop.
+- **Built for the keyboard, fine without it.** `h j k l` move between cards by their position on screen, one key sets a status or moves a day, and a command palette covers the rest. Everything also works with the mouse, including drag and drop. Key hints stay hidden unless you turn them on in the account menu.
 - **Shareable.** Share a note or a saved view with another account by email, or publish a read-only link that needs no account.
 - **Look back.** History steps through past days one at a time, or sums up a week, a month or any range: what got done each day on a calendar heatmap, which projects and people it went to, what was dropped or left open.
 - **Nothing is lost by accident.** Deleting archives. The archive is where you restore, or delete for good.
@@ -98,18 +101,21 @@ A token keeps working until you revoke it in the same dialog; the list shows whe
 | `s` · `1`–`6` | cycle status · set todo, doing, blocked, waiting, done, dropped |
 | `>` `<` | move to the next / previous day |
 | `t` | plan for today |
+| `A` | move to work / personal |
 | `d d` | drop |
 | `⌫` | archive (undo in the toast) |
 | `c` · `C` | new task · new task on the selected task's day |
 | `n` | new meeting note |
-| `/` | filter: `#tag`, `@person`, `!status`, or words |
+| `/` | filter: `#tag`, `@person`, `!status`, `~work`, or words |
+| `a` | show all · work · personal |
+| `P` | screen sharing: only work, locked until you turn it off |
 | `:` or `⌘k` | command palette |
 | `g t` `g b` `g h` `g n` `g a` | today, board, history, notes, archive |
 | `[` `]` | previous / next day, week or month in history |
 | `v` · `H` · `p` | board: cycle grouping · hide done · present |
 | `?` | every shortcut |
 
-When you type a task (`c`), tokens set its fields: `Write the release notes #launch @sam ^fri !doing`. Days accept `^today`, `^tom`, a weekday, `^30/09`, `^2026-10-12` or `^+3`. In a meeting note the same tokens work on action lines, and weekdays are read relative to the meeting's date.
+When you type a task (`c`), tokens set its fields: `Write the release notes #launch @sam ^fri !doing ~work`, or use the buttons under the line. Days accept `^today`, `^tom`, a weekday, `^30/09`, `^2026-10-12` or `^+3`. In a meeting note the same tokens work on action lines, and weekdays are read relative to the meeting's date.
 
 ## Development
 

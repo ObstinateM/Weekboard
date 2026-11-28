@@ -12,7 +12,7 @@ test("archives with backspace, restores from the archive, deletes for good", asy
 
   await page.keyboard.press("g")
   await page.keyboard.press("a")
-  await expect(page.getByRole("heading", { name: /archive/ })).toBeVisible()
+  await expect(page.getByRole("heading", { name: /archive/i })).toBeVisible()
   await page.getByRole("button", { name: "restore Keep for later" }).click()
   await page.getByRole("button", { name: "delete Throw away for good" }).click()
   await page.getByRole("button", { name: "confirm deleting Throw away" }).click()

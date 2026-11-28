@@ -5,7 +5,7 @@ const lines = (editor: Locator) => () => editor.evaluate((el) => [...el.querySel
 
 const turnVimOn = async (page: Page) => {
   await page.getByRole("button", { name: /Tester/ }).click()
-  await page.getByRole("menuitemcheckbox", { name: "vim keys in notes" }).click()
+  await page.getByRole("menuitemcheckbox", { name: "Vim keys in text" }).click()
   await expect(page.getByRole("menu")).toBeHidden()
 }
 

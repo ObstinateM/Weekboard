@@ -7,7 +7,7 @@ test("shows one area at a time and files new tasks under the one on screen", asy
   await expect(card(page, "Water the plants")).toBeVisible()
 
   const show = page.getByRole("radiogroup", { name: "show" })
-  await show.getByRole("radio", { name: /personal/ }).click()
+  await show.getByRole("radio", { name: /personal/i }).click()
   await expect(card(page, "Water the plants")).toBeVisible()
   await expect(card(page, "Quarterly report")).toBeHidden()
 
@@ -15,9 +15,9 @@ test("shows one area at a time and files new tasks under the one on screen", asy
   await addTask(page, "Call grandma")
   await expect(card(page, "Call grandma")).toBeVisible()
   await page.keyboard.press("a")
-  await expect(show.getByRole("radio", { name: "all" })).toHaveAttribute("aria-checked", "true")
+  await expect(show.getByRole("radio", { name: "All" })).toHaveAttribute("aria-checked", "true")
   await page.keyboard.press("a")
-  await expect(show.getByRole("radio", { name: /work/ })).toHaveAttribute("aria-checked", "true")
+  await expect(show.getByRole("radio", { name: /work/i })).toHaveAttribute("aria-checked", "true")
   await expect(card(page, "Call grandma")).toBeHidden()
 })
 
@@ -25,8 +25,8 @@ test("screen sharing hides personal work everywhere until it is stopped, across 
   await addTask(page, "Sprint review ~work")
   await addTask(page, "Dentist appointment ~personal")
 
-  await page.getByRole("button", { name: /screen sharing/ }).click()
-  const banner = page.getByRole("status").filter({ hasText: "screen sharing" })
+  await page.getByRole("button", { name: /screen sharing/i }).click()
+  const banner = page.getByRole("status").filter({ hasText: "Screen sharing" })
   await expect(banner).toBeVisible()
   await expect(card(page, "Sprint review")).toBeVisible()
   await expect(card(page, "Dentist appointment")).toBeHidden()
@@ -34,7 +34,7 @@ test("screen sharing hides personal work everywhere until it is stopped, across 
 
   // Locked: the filter cannot be switched back to personal or all.
   const show = page.getByRole("radiogroup", { name: "show" })
-  await expect(show.getByRole("radio", { name: /personal/ })).toBeDisabled()
+  await expect(show.getByRole("radio", { name: /personal/i })).toBeDisabled()
   await page.keyboard.press("a")
   await expect(card(page, "Dentist appointment")).toBeHidden()
 
@@ -48,7 +48,7 @@ test("screen sharing hides personal work everywhere until it is stopped, across 
   await expect(banner).toBeVisible()
   await expect(card(page, "Dentist appointment")).toBeHidden()
 
-  await banner.getByRole("button", { name: /stop sharing/ }).click()
+  await banner.getByRole("button", { name: /stop sharing/i }).click()
   await expect(banner).toBeHidden()
   await expect(card(page, "Dentist appointment")).toBeVisible()
 })
@@ -56,7 +56,7 @@ test("screen sharing hides personal work everywhere until it is stopped, across 
 test("moves a task to the other area from its menu", async ({ app: page }) => {
   await addTask(page, "Book the venue ~work")
   await card(page, "Book the venue").click({ button: "right" })
-  await page.getByRole("menuitem", { name: /move to personal/ }).click()
-  await page.getByRole("radiogroup", { name: "show" }).getByRole("radio", { name: /work/ }).click()
+  await page.getByRole("menuitem", { name: /move to personal/i }).click()
+  await page.getByRole("radiogroup", { name: "show" }).getByRole("radio", { name: /work/i }).click()
   await expect(card(page, "Book the venue")).toBeHidden()
 })

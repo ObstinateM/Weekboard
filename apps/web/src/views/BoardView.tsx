@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
-import { Kbd } from "@/components/ui/kbd"
+import { Hint } from "@/components/app/Keys"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
@@ -24,6 +24,8 @@ import { type AreaFilter, shownArea, useUi } from "@/lib/store"
 import { useToday } from "@/lib/today"
 import { cn } from "@/lib/utils"
 import { groupTasks, visibleTasks } from "./board"
+
+const GROUP_LABEL: Record<GroupBy, string> = { project: "Project", person: "Person", status: "Status", day: "Day" }
 
 const withArea = (filter: string, area: AreaFilter) => (area === "all" || filterArea(filter) ? filter : `${filter} ~${area}`.trim())
 
@@ -65,28 +67,30 @@ export function BoardView() {
           aria-label="group by"
         >
           {GROUP_BYS.map((g) => (
-            <ToggleGroupItem key={g} value={g} className="px-3 lowercase">
-              {g}
+            <ToggleGroupItem key={g} value={g} className="px-3">
+              {GROUP_LABEL[g]}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <span className="hidden text-[0.8rem] text-muted-foreground md:inline">
-          <Kbd>v</Kbd> cycle
-        </span>
+        {ui.keyHints && (
+          <span className="hidden text-[0.8rem] text-muted-foreground md:inline">
+            <Hint>v</Hint> Cycle
+          </span>
+        )}
         <div className="flex items-center gap-2">
           <Switch id="hide-done" checked={ui.hideDone} onCheckedChange={(v) => ui.setBoard({ hideDone: v })} />
-          <Label htmlFor="hide-done" className="font-normal">hide done</Label>
+          <Label htmlFor="hide-done" className="font-normal">Hide done</Label>
         </div>
         <div className="flex items-center gap-2">
           <Switch id="blockers" checked={ui.blockersOnly} onCheckedChange={(v) => ui.setBoard({ blockersOnly: v })} />
-          <Label htmlFor="blockers" className="font-normal">blockers only</Label>
+          <Label htmlFor="blockers" className="font-normal">Blockers only</Label>
         </div>
         <div className="ml-auto flex items-center gap-1.5">
           {activeView ? (
             <>
               <Badge variant="outline" className="gap-1.5 py-0.5">
                 <Bookmark className="text-primary" /> {activeView.name}
-                {dirty && <span className="text-st-waiting">· edited</span>}
+                {dirty && <span className="text-st-waiting">· Edited</span>}
               </Badge>
               {dirty && (
                 <Button
@@ -99,26 +103,26 @@ export function BoardView() {
                     })
                   }
                 >
-                  update
+                  Update
                 </Button>
               )}
               <Button size="sm" variant="ghost" onClick={() => setShareOpen(true)}>
-                <Share2 /> share
+                <Share2 /> Share
               </Button>
             </>
           ) : (
             <Button size="sm" variant="ghost" onClick={() => setSaveOpen(true)}>
-              <Bookmark /> save view
+              <Bookmark /> Save view
             </Button>
           )}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button size="sm" variant="outline" onClick={() => ui.setPresent(true)}>
-                <Presentation /> present
+                <Presentation /> Present
               </Button>
             </TooltipTrigger>
             <TooltipContent>
-              full screen, blockers first <Kbd>p</Kbd>
+              Full screen, blockers first <Hint>p</Hint>
             </TooltipContent>
           </Tooltip>
         </div>
@@ -162,7 +166,7 @@ export function BoardView() {
           onPublic={(enabled) => viewActions.publicLink.mutate({ id: activeView.id, enabled })}
           warning={
             filterArea(activeView.filter) === undefined ? (
-              <>this board's filter has no area, so it shows personal tasks too. add <code className="code">~work</code> to its filter to share work only.</>
+              <>This board's filter has no area, so it shows personal tasks too. Add <code className="code">~work</code> to its filter to share work only.</>
             ) : undefined
           }
         />
@@ -180,7 +184,7 @@ export function SharedBoardView() {
     <div className="p-4 sm:p-6">
       <div className="mb-5 flex flex-wrap items-baseline gap-3">
         <h1 className="text-[1.5rem] font-bold">{data.view.name}</h1>
-        <span className="text-muted-foreground">shared by {data.view.ownerName} · read-only</span>
+        <span className="text-muted-foreground">Shared by {data.view.ownerName} · read-only</span>
       </div>
       <Board tasks={data.tasks} groupBy={data.view.groupBy} filter="" hideDone={data.view.hideDone} blockersOnly={data.view.blockersOnly} readOnly />
     </div>
@@ -216,8 +220,8 @@ export function Board({
     return (
       <Empty className="border border-dashed">
         <EmptyHeader>
-          <EmptyTitle>no task matches</EmptyTitle>
-          <EmptyDescription>clear the filter with <Kbd>/</Kbd> then <Kbd>esc</Kbd></EmptyDescription>
+          <EmptyTitle>No task matches</EmptyTitle>
+          <EmptyDescription>Clear the filter to see every task.</EmptyDescription>
         </EmptyHeader>
       </Empty>
     )
@@ -255,7 +259,7 @@ export function Board({
                       />
                     ))
                   ) : (
-                    <p className="px-2 py-2 text-[0.85rem] text-muted-foreground/70">drop a task here</p>
+                    <p className="px-2 py-2 text-[0.85rem] text-muted-foreground/70">Drop a task here</p>
                   )}
                 </CardContent>
               </Card>
@@ -266,12 +270,12 @@ export function Board({
       </div>
       <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-1 text-[0.8rem] text-muted-foreground">
         <span className="flex items-center gap-1.5">
-          <span className="inline-block w-6 border-t-[1.5px] border-dashed border-st-blocked" /> waits on an open task
+          <span className="inline-block w-6 border-t-[1.5px] border-dashed border-st-blocked" /> Waits on an open task
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block w-6 border-t-[1.5px] border-muted-foreground/60" /> dependency done
+          <span className="inline-block w-6 border-t-[1.5px] border-muted-foreground/60" /> Dependency done
         </span>
-        {!readOnly && <span>drag a card to another group to move it</span>}
+        {!readOnly && <span>Drag a card to another group to move it</span>}
       </div>
     </>
   )
@@ -288,19 +292,19 @@ function PresentHeader({ tasks, subtitle, onExit }: { tasks: ReadonlyArray<Task>
           {subtitle ? ` · ${subtitle}` : ""}
         </p>
         <h1 className="text-[2.4rem] leading-none font-bold tracking-tight">
-          where things stand<span className="animate-caret text-primary">_</span>
+          Where things stand<span className="animate-caret text-primary">_</span>
         </h1>
       </div>
       <dl className="flex gap-8">
         {(["doing", "blocked", "waiting"] as const).map((s) => (
           <div key={s}>
-            <dt className="text-muted-foreground">{s === "waiting" ? "waiting on others" : s === "doing" ? "in progress" : s}</dt>
+            <dt className="text-muted-foreground">{s === "waiting" ? "Waiting on others" : s === "doing" ? "In progress" : "Blocked"}</dt>
             <dd className={cn("text-[2rem] leading-none font-bold", STATUS_META[s].text)}>{count(s)}</dd>
           </div>
         ))}
       </dl>
       <Button variant="outline" className="ml-auto" onClick={onExit}>
-        <X /> exit <Kbd>esc</Kbd>
+        <X /> Exit <Hint>esc</Hint>
       </Button>
     </div>
   )
@@ -312,8 +316,8 @@ function SaveViewDialog({ open, onOpenChange, onSave }: { open: boolean; onOpenC
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>save this view</DialogTitle>
-          <DialogDescription>keeps the grouping, filter and toggles. you can share it afterwards.</DialogDescription>
+          <DialogTitle>Save this view</DialogTitle>
+          <DialogDescription>Keeps the grouping, filter and toggles. You can share it afterwards.</DialogDescription>
         </DialogHeader>
         <form
           onSubmit={(e) => {
@@ -322,10 +326,10 @@ function SaveViewDialog({ open, onOpenChange, onSave }: { open: boolean; onOpenC
           }}
           className="flex flex-col gap-4"
         >
-          <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="launch blockers" aria-label="view name" />
+          <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Launch blockers" aria-label="view name" />
           <DialogFooter>
             <Button type="submit" disabled={!name.trim()}>
-              save
+              Save
             </Button>
           </DialogFooter>
         </form>
@@ -348,8 +352,8 @@ function Missing() {
   return (
     <Empty className="m-6 border border-dashed">
       <EmptyHeader>
-        <EmptyTitle>this view is gone</EmptyTitle>
-        <EmptyDescription>it was deleted, or it is no longer shared with you</EmptyDescription>
+        <EmptyTitle>This view is gone</EmptyTitle>
+        <EmptyDescription>It was deleted, or it is no longer shared with you.</EmptyDescription>
       </EmptyHeader>
     </Empty>
   )

@@ -53,9 +53,9 @@ export function ShareDialog({ open, onOpenChange, title, kind, shares, publicUrl
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="truncate text-[1.25rem]">share “{title}”</DialogTitle>
+          <DialogTitle className="truncate text-[1.25rem]">Share “{title}”</DialogTitle>
           <DialogDescription>
-            {kind === "note" ? "people you add can read this note, its decisions and its actions." : "people you add see this board live, filtered the way you saved it."}
+            {kind === "note" ? "People you add can read this note, its decisions and its actions." : "People you add see this board live, filtered the way you saved it."}
           </DialogDescription>
         </DialogHeader>
         {warning && (
@@ -67,12 +67,12 @@ export function ShareDialog({ open, onOpenChange, title, kind, shares, publicUrl
         <div className="flex flex-col">
           {me && (
             <Row name={me.name} email={me.email}>
-              <span className="text-[0.85rem] text-muted-foreground">owner</span>
+              <span className="text-[0.85rem] text-muted-foreground">Owner</span>
             </Row>
           )}
           {shares.map((s) => (
             <Row key={s.email} name={s.name ?? s.email.split("@")[0]!} email={s.email}>
-              <span className="text-[0.85rem] text-muted-foreground">{s.name ? "can view" : "invited"}</span>
+              <span className="text-[0.85rem] text-muted-foreground">{s.name ? "Can view" : "Invited"}</span>
               <Button variant="ghost" size="icon-xs" aria-label={`remove ${s.email}`} onClick={() => onUnshare(s.email)}>
                 <X />
               </Button>
@@ -90,7 +90,7 @@ export function ShareDialog({ open, onOpenChange, title, kind, shares, publicUrl
         >
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="teammate@company.com" aria-label="email" />
           <Button type="submit" disabled={!email.trim()}>
-            add
+            Add
           </Button>
         </form>
 
@@ -99,8 +99,8 @@ export function ShareDialog({ open, onOpenChange, title, kind, shares, publicUrl
         <div className="flex items-start gap-3">
           <Switch id="public-link" checked={!!publicUrl} onCheckedChange={onPublic} className="mt-0.5" />
           <Label htmlFor="public-link" className="flex flex-col items-start gap-0.5 font-normal">
-            <span>anyone with the link can view</span>
-            <span className="text-[0.85rem] text-muted-foreground">read-only, no account needed. turn it off any time.</span>
+            <span>Anyone with the link can view</span>
+            <span className="text-[0.85rem] text-muted-foreground">Read-only, no account needed. Turn it off any time.</span>
           </Label>
         </div>
         {publicUrl && (

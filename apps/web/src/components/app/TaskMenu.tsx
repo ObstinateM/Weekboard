@@ -30,7 +30,7 @@ import { useTaskActions } from "@/lib/queries"
 import { useUi } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { AreaDot } from "./Area"
-import { STATUS_META, StatusGlyph } from "./status"
+import { STATUS_LABEL, STATUS_META, StatusGlyph } from "./status"
 
 const KITS = {
   context: {
@@ -71,7 +71,7 @@ export function TaskStatusItems({ task, kit }: { task: Task; kit: Kit }) {
       {TASK_STATUSES.map((s) => (
         <RadioItem key={s} value={s} className="gap-2">
           <StatusGlyph status={s} className="animate-none" />
-          <span className={cn(STATUS_META[s].text)}>{s}</span>
+          <span className={cn(STATUS_META[s].text)}>{STATUS_LABEL[s]}</span>
           <Shortcut>{STATUS_KEYS[s]}</Shortcut>
         </RadioItem>
       ))}
@@ -96,10 +96,10 @@ export function TaskMenuItems({ task, kit }: { task: Task; kit: Kit }) {
         <>
           <Separator />
           <Item onSelect={() => actions.setStatus(task.id, "done", addDays(today, -1))}>
-            done yesterday <Shortcut>X</Shortcut>
+            Done yesterday <Shortcut>X</Shortcut>
           </Item>
           <Sub>
-            <SubTrigger>done earlier…</SubTrigger>
+            <SubTrigger>Done earlier…</SubTrigger>
             <SubContent className="w-40">
               {EARLIER.map((n) => {
                 const day = addDays(today, -n)
@@ -115,27 +115,27 @@ export function TaskMenuItems({ task, kit }: { task: Task; kit: Kit }) {
       )}
       <Separator />
       <Sub>
-        <SubTrigger>move to…</SubTrigger>
+        <SubTrigger>Move to…</SubTrigger>
         <SubContent className="w-44">
           <Item onSelect={() => actions.setDay(task.id, today)}>
-            today <Shortcut>t</Shortcut>
+            Today <Shortcut>t</Shortcut>
           </Item>
           <Item onSelect={() => actions.setDay(task.id, addDays(today, 1))}>
-            tomorrow <Shortcut>&gt;</Shortcut>
+            Tomorrow <Shortcut>&gt;</Shortcut>
           </Item>
-          <Item onSelect={() => actions.setDay(task.id, nextMonday)}>next monday</Item>
-          <Item onSelect={() => actions.setDay(task.id, null)}>inbox</Item>
+          <Item onSelect={() => actions.setDay(task.id, nextMonday)}>Next Monday</Item>
+          <Item onSelect={() => actions.setDay(task.id, null)}>Inbox</Item>
         </SubContent>
       </Sub>
       <Item onSelect={() => actions.setArea(task.id, task.area === "work" ? "personal" : "work")}>
-        <AreaDot area={task.area === "work" ? "personal" : "work"} /> move to {task.area === "work" ? "personal" : "work"} <Shortcut>A</Shortcut>
+        <AreaDot area={task.area === "work" ? "personal" : "work"} /> Move to {task.area === "work" ? "personal" : "work"} <Shortcut>A</Shortcut>
       </Item>
       <Item onSelect={() => open(task.id)}>
-        details <Shortcut>↵</Shortcut>
+        Details <Shortcut>↵</Shortcut>
       </Item>
       <Separator />
       <Item onSelect={() => actions.archive(task.id)}>
-        archive <Shortcut>⌫</Shortcut>
+        Archive <Shortcut>⌫</Shortcut>
       </Item>
     </>
   )

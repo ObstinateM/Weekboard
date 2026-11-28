@@ -1,12 +1,12 @@
 import { Archive, CalendarDays, Pencil, X } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { addDays, AREAS, countSteps, fromDayKey, isClosed, relativeDay, shortDay, type Task, type TaskEvent, TASK_STATUSES, toDayKey, toggleStep } from "@weekboard/domain"
+import { addDays, countSteps, fromDayKey, isClosed, relativeDay, shortDay, type Task, type TaskEvent, TASK_STATUSES, toDayKey, toggleStep } from "@weekboard/domain"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Kbd } from "@/components/ui/kbd"
+import { Hint } from "./Keys"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
@@ -14,8 +14,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useKnownTokens, useTaskActions, useTaskEvents, useTaskPool } from "@/lib/queries"
 import { useUi } from "@/lib/store"
 import { cn } from "@/lib/utils"
-import { AreaToggle } from "./Area"
-import { STATUS_META, StatusGlyph } from "./status"
+import { AreaToggle, AREA_CHOICES } from "./Area"
+import { STATUS_LABEL, STATUS_META, StatusGlyph } from "./status"
 import { CodeText } from "./CodeText"
 import { TokenField } from "./TokenField"
 import { Markdown } from "./Markdown"
@@ -48,6 +48,7 @@ export function TaskSheet() {
 function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
   const actions = useTaskActions()
   const open = useUi((s) => s.open)
+  const keyHints = useUi((s) => s.keyHints)
   const { today } = actions
   const [title, setTitle] = useState(task.title)
   const [notes, setNotes] = useState(task.notes)
@@ -104,7 +105,7 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
       <SheetHeader className="gap-1 border-b border-border px-5 pt-4 pb-3">
         <div className="flex items-center gap-2">
           <SheetDescription className="label flex-1">
-            ~/task{task.sourceNoteTitle ? ` · from ${task.sourceNoteTitle}` : ""}
+            Task{task.sourceNoteTitle ? ` · from ${task.sourceNoteTitle}` : ""}
           </SheetDescription>
           <Button variant="ghost" size="icon-sm" onClick={() => open(null)} aria-label="close">
             <X />
@@ -125,7 +126,7 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
       <FieldGroup className="gap-5 px-5 py-4">
         <Field>
           <div className="flex items-center gap-2">
-            <FieldLabel htmlFor="task-notes" className="label">description</FieldLabel>
+            <FieldLabel htmlFor="task-notes" className="label">Description</FieldLabel>
             {steps.total > 0 && (
               <span className="flex items-center gap-2 text-[0.8rem] text-muted-foreground">
                 {steps.done} of {steps.total} steps
@@ -136,7 +137,7 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
             )}
             {!editing && (
               <Button variant="ghost" size="xs" className="ml-auto text-muted-foreground" onClick={startEditing}>
-                <Pencil /> edit
+                <Pencil /> Edit
               </Button>
             )}
           </div>
@@ -152,11 +153,11 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
                   commitNotes()
                   if (notes.trim()) setEditing(false)
                 }}
-                placeholder="context, links, steps as - [ ] lines…"
+                placeholder="Context, links, steps as - [ ] lines…"
                 className="flex min-h-40 w-full flex-col rounded-md border border-input px-3 py-2 text-[1rem] leading-relaxed shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30 [&_.cm-editor]:flex-1"
               />
               <p className="text-[0.75rem] text-muted-foreground">
-                markdown: <code className="code">**bold**</code> <code className="code">- list</code> <code className="code">- [ ] step</code> <code className="code">[link](https://…)</code>
+                Formatting: <code className="code">**bold**</code> <code className="code">- list</code> <code className="code">- [ ] step</code> <code className="code">[link](https://…)</code>
               </p>
             </>
           ) : (
@@ -174,7 +175,7 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
         </Field>
 
         <Field>
-          <FieldLabel className="label">status</FieldLabel>
+          <FieldLabel className="label">Status</FieldLabel>
           <ToggleGroup
             type="single"
             value={task.status}
@@ -189,30 +190,30 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
                 key={s}
                 value={s}
                 className={cn(
-                  "flex-none gap-1 rounded-sm border px-2 lowercase data-[state=on]:border-current",
+                  "flex-none gap-1 rounded-sm border px-2 data-[state=on]:border-current",
                   task.status === s && STATUS_META[s].text
                 )}
               >
                 <StatusGlyph status={s} className="animate-none" />
-                {s}
+                {STATUS_LABEL[s]}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
         </Field>
 
         <Field>
-          <FieldLabel className="label">area</FieldLabel>
-          <AreaToggle label="area" size="sm" value={task.area} options={AREAS} onChange={(v) => actions.setArea(task.id, v)} />
+          <FieldLabel className="label">Area</FieldLabel>
+          <AreaToggle label="area" size="sm" value={task.area} options={AREA_CHOICES} onChange={(v) => actions.setArea(task.id, v)} />
         </Field>
 
         <Field>
-          <FieldLabel className="label">day</FieldLabel>
+          <FieldLabel className="label">Day</FieldLabel>
           <div className="flex flex-wrap items-center gap-1.5">
             <Popover open={dayOpen} onOpenChange={setDayOpen}>
               <PopoverTrigger asChild>
                 <Button variant="outline" size="sm" className="gap-2 font-normal">
                   <CalendarDays />
-                  {task.day ? `${relativeDay(task.day, today)} · ${shortDay(task.day)}` : "inbox"}
+                  {task.day ? `${capitalise(relativeDay(task.day, today))} · ${shortDay(task.day)}` : "Inbox"}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="start">
@@ -228,20 +229,20 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
               </PopoverContent>
             </Popover>
             <Button variant="ghost" size="sm" onClick={() => actions.setDay(task.id, today)}>
-              today
+              Today
             </Button>
             <Button variant="ghost" size="sm" onClick={() => actions.setDay(task.id, addDays(today, 1))}>
-              tomorrow
+              Tomorrow
             </Button>
             <Button variant="ghost" size="sm" onClick={() => actions.setDay(task.id, null)}>
-              inbox
+              Inbox
             </Button>
           </div>
         </Field>
 
         <div className="grid grid-cols-2 gap-3">
           <Field>
-            <FieldLabel htmlFor="task-tags" className="label">tags</FieldLabel>
+            <FieldLabel htmlFor="task-tags" className="label">Tags</FieldLabel>
             <TokenField
               id="task-tags"
               sigil="#"
@@ -254,7 +255,7 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
             />
           </Field>
           <Field>
-            <FieldLabel htmlFor="task-people" className="label">people</FieldLabel>
+            <FieldLabel htmlFor="task-people" className="label">People</FieldLabel>
             <TokenField
               id="task-people"
               sigil="@"
@@ -269,7 +270,7 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
         </div>
 
         <Field>
-          <FieldLabel className="label">waits on</FieldLabel>
+          <FieldLabel className="label">Waits on</FieldLabel>
           <div className="flex flex-col gap-1">
             {deps.map((d) => (
               <div key={d.id} className="group/dep flex items-center gap-1.5 rounded-sm bg-card px-1.5 py-1">
@@ -291,14 +292,14 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
             <Popover open={depOpen} onOpenChange={setDepOpen}>
               <PopoverTrigger asChild>
                 <Button variant="ghost" size="sm" className="justify-start text-muted-foreground">
-                  + add a task it waits on
+                  + Add a task it waits on
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-80 p-0" align="start">
                 <Command>
-                  <CommandInput placeholder="search tasks…" />
+                  <CommandInput placeholder="Search tasks…" />
                   <CommandList>
-                    <CommandEmpty>no open task matches</CommandEmpty>
+                    <CommandEmpty>No open task matches</CommandEmpty>
                     <CommandGroup>
                       {candidates.map((c) => (
                         <CommandItem
@@ -323,7 +324,7 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
 
         {blocks.length > 0 && (
           <Field>
-            <FieldLabel className="label">blocks</FieldLabel>
+            <FieldLabel className="label">Blocks</FieldLabel>
             <div className="flex flex-col gap-1">
               {blocks.map((b) => (
                 <button key={b.id} type="button" onClick={() => open(b.id)} className="flex items-center gap-1.5 rounded-sm bg-card px-1.5 py-1 text-left hover:bg-accent">
@@ -341,7 +342,11 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
 
         <div className="flex items-center justify-between pb-2">
           <span className="text-[0.8rem] text-muted-foreground">
-            <Kbd>esc</Kbd> close · <Kbd>j</Kbd>/<Kbd>k</Kbd> next task
+            {keyHints && (
+              <>
+                <Hint>esc</Hint> Close · <Hint>j</Hint>/<Hint>k</Hint> Next task
+              </>
+            )}
           </span>
           <Button
             variant="ghost"
@@ -352,7 +357,7 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
               actions.archive(task.id)
             }}
           >
-            <Archive /> archive <Kbd>⌫</Kbd>
+            <Archive /> Archive <Hint>⌫</Hint>
           </Button>
         </div>
       </FieldGroup>
@@ -362,11 +367,13 @@ function TaskDetails({ task, all }: { task: Task; all: ReadonlyArray<Task> }) {
   )
 }
 
+const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
 const EVENT_TEXT: Record<TaskEvent["kind"], (e: TaskEvent) => string> = {
-  done: (e) => (e.toDay ? `done, finished on ${shortDay(e.toDay)}` : "done"),
-  dropped: () => "dropped",
-  reopened: () => "reopened",
-  slipped: (e) => `left open on ${shortDay(e.fromDay!)}, moved to ${e.toDay ? shortDay(e.toDay) : "the inbox"}`
+  done: (e) => (e.toDay ? `Done, finished on ${shortDay(e.toDay)}` : "Done"),
+  dropped: () => "Dropped",
+  reopened: () => "Reopened",
+  slipped: (e) => `Left open on ${shortDay(e.fromDay!)}, moved to ${e.toDay ? shortDay(e.toDay) : "the inbox"}`
 }
 const EVENT_TONE: Record<TaskEvent["kind"], string> = { done: "text-st-done", dropped: "text-st-dropped", reopened: "", slipped: "text-st-waiting" }
 
@@ -374,11 +381,11 @@ function Activity({ task }: { task: Task }) {
   const { data: events = [] } = useTaskEvents(task.id)
   return (
     <section aria-label="activity" className="flex flex-col gap-1 text-[0.85rem] text-muted-foreground">
-      <h3 className="label">activity</h3>
+      <h3 className="label">Activity</h3>
       <ol className="flex flex-col gap-0.5">
         <li className="flex gap-3">
           <span className="w-[9ch] shrink-0 tabular-nums">{shortDay(toDayKey(new Date(task.createdAt))).slice(4)}</span>
-          <span>created</span>
+          <span>Created</span>
         </li>
         {events.map((e, i) => (
           <li key={i} className="flex gap-3">
@@ -387,7 +394,7 @@ function Activity({ task }: { task: Task }) {
           </li>
         ))}
       </ol>
-      {task.slip > 0 && <span className="text-st-waiting">carried over {task.slip}× without being done</span>}
+      {task.slip > 0 && <span className="text-st-waiting">Carried over {task.slip}× without being done</span>}
     </section>
   )
 }

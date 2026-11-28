@@ -14,7 +14,7 @@ test("groups the board, draws dependencies and saves a view", async ({ app: page
   await page.keyboard.press("g")
   await page.keyboard.press("b")
   await expect(page).toHaveURL(/\/board$/)
-  await expect(card(page, "Deploy")).toContainText("blocked")
+  await expect(card(page, "Deploy")).toContainText("Blocked")
   await expect(page.locator('svg path[marker-end="url(#ah-open)"]')).toHaveCount(1)
 
   await page.keyboard.press("v")
@@ -22,19 +22,19 @@ test("groups the board, draws dependencies and saves a view", async ({ app: page
 
   await page.getByRole("button", { name: "save view" }).click()
   await page.getByLabel("view name").fill("infra")
-  await page.getByRole("button", { name: "save", exact: true }).click()
+  await page.getByRole("button", { name: "Save", exact: true }).click()
   await expect(page.locator('[data-sidebar="menu-button"]').filter({ hasText: "infra" })).toBeVisible()
 })
 
 test("enters and leaves present mode", async ({ app: page }) => {
   await addTask(page, "Blocked thing !blocked")
   await page.goto("/board")
-  await expect(page.getByRole("button", { name: /present/ })).toBeVisible()
+  await expect(page.getByRole("button", { name: /present/i })).toBeVisible()
   await expect(page.locator("[data-task-card]")).toHaveCount(1)
   await page.keyboard.press("p")
-  await expect(page.getByRole("heading", { name: /where things stand/ })).toBeVisible()
+  await expect(page.getByRole("heading", { name: /where things stand/i })).toBeVisible()
   await page.keyboard.press("Escape")
-  await expect(page.getByRole("heading", { name: /where things stand/ })).toBeHidden()
+  await expect(page.getByRole("heading", { name: /where things stand/i })).toBeHidden()
 })
 
 test("keeps the sidebar collapsed across a reload", async ({ app: page }) => {

@@ -66,13 +66,13 @@ function TokenRow({ token, today, onRevoke }: { token: ApiToken; today: string; 
         </AlertDialogTrigger>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>revoke “{token.name}”?</AlertDialogTitle>
-            <AlertDialogDescription>anything using it stops working at once. you can create a new token any time.</AlertDialogDescription>
+            <AlertDialogTitle>Revoke “{token.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>Anything using it stops working at once. You can create a new token any time.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>keep it</AlertDialogCancel>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
             <AlertDialogAction className="bg-destructive text-white hover:bg-destructive/90" onClick={onRevoke}>
-              revoke
+              Revoke
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -103,18 +103,18 @@ export function ApiTokensDialog() {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-[1.25rem]">api tokens</DialogTitle>
-          <DialogDescription>let an agent or a script use weekboard as you: the api with a bearer token, or the mcp server.</DialogDescription>
+          <DialogTitle className="text-[1.25rem]">API tokens</DialogTitle>
+          <DialogDescription>Let an agent or a script use weekboard as you: the API with a bearer token, or the MCP server.</DialogDescription>
         </DialogHeader>
 
         {secret ? (
           <div className="flex animate-rise flex-col gap-2">
-            <p className="text-[0.9rem]">copy it now. it will not be shown again.</p>
+            <p className="text-[0.9rem]">Copy it now. It will not be shown again.</p>
             <CopyField value={secret} label="token" />
-            <p className="mt-1 text-[0.85rem] text-muted-foreground">mcp server, with the header “Authorization: Bearer” and this token:</p>
+            <p className="mt-1 text-[0.85rem] text-muted-foreground">MCP server, with the header “Authorization: Bearer” and this token:</p>
             <CopyField value={mcpUrl()} label="mcp url" />
             <Button variant="secondary" className="mt-1 self-end" onClick={() => setSecret(null)}>
-              done
+              Done
             </Button>
           </div>
         ) : (
@@ -131,9 +131,9 @@ export function ApiTokensDialog() {
               })
             }}
           >
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="what is it for? e.g. hermes" aria-label="token name" maxLength={60} className="h-11 sm:h-9" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="What is it for? e.g. hermes" aria-label="token name" maxLength={60} className="h-11 sm:h-9" />
             <Button type="submit" disabled={!name.trim() || create.isPending} className="h-11 sm:h-9">
-              create
+              Create
             </Button>
           </form>
         )}
@@ -144,7 +144,7 @@ export function ApiTokensDialog() {
           {isPending ? (
             <Skeleton className="h-11" />
           ) : tokens.length === 0 ? (
-            <p className="py-2 text-[0.9rem] text-muted-foreground">no tokens yet. name one above to create it.</p>
+            <p className="py-2 text-[0.9rem] text-muted-foreground">No tokens yet. Name one above to create it.</p>
           ) : (
             tokens.map((t) => <TokenRow key={t.id} token={t} today={today} onRevoke={() => revoke.mutate(t.id)} />)
           )}

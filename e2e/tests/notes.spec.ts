@@ -7,9 +7,9 @@ test("turns action lines into tasks and shares the note publicly", async ({ app:
   await page.getByLabel("notes").fill("Discussed the launch #launch\n! Ship on Friday\n> Draft the announcement @sam ^today")
   await expect(page.locator("li", { hasText: "Ship on Friday" })).toBeVisible()
   await expect(page.locator("li", { hasText: "Draft the announcement" })).toBeVisible()
-  await expect(page.getByText("saved", { exact: true })).toBeVisible()
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible()
 
-  await page.getByRole("button", { name: /^share/ }).click()
+  await page.getByRole("button", { name: /^share/i }).click()
   await page.getByLabel("anyone with the link can view").click()
   const link = await page.getByLabel("public link").inputValue()
   await page.keyboard.press("Escape")

@@ -18,6 +18,8 @@ interface UiState {
   captureSeed: string
   flash: string | null
   vim: boolean
+  /** Key hints next to buttons; off by default, the keys still work. */
+  keyHints: boolean
   /** Which area the whole app shows. */
   area: AreaFilter
   /** Screen sharing locks the app to work until it is turned off, across reloads. */
@@ -31,6 +33,7 @@ interface UiState {
   capture: (seed?: string) => void
   setFlash: (id: string | null) => void
   setVim: (vim: boolean) => void
+  setKeyHints: (on: boolean) => void
   setArea: (area: AreaFilter) => void
   cycleArea: () => void
   setScreenShare: (on: boolean) => void
@@ -44,7 +47,7 @@ const saved = (() => {
   }
 })()
 
-const persist = (s: Pick<UiState, "groupBy" | "hideDone" | "vim">) => {
+const persist = (s: Pick<UiState, "groupBy" | "hideDone" | "vim" | "keyHints">) => {
   try {
     localStorage.setItem("wb-board", JSON.stringify(s))
   } catch {
@@ -83,6 +86,7 @@ export const useUi = create<UiState>((set, get) => ({
   captureSeed: "",
   flash: null,
   vim: saved.vim ?? false,
+  keyHints: saved.keyHints === true,
   area: AREA_ORDER.includes(savedArea.area as AreaFilter) ? (savedArea.area as AreaFilter) : "all",
   screenShare: savedArea.screenShare === true,
   select: (id) => set({ selected: id, openTask: get().openTask && id ? id : get().openTask }),
@@ -91,14 +95,18 @@ export const useUi = create<UiState>((set, get) => ({
   setFilter: (filter) => set({ filter }),
   setBoard: (p) => {
     set(p)
-    persist({ groupBy: get().groupBy, hideDone: get().hideDone, vim: get().vim })
+    persist({ groupBy: get().groupBy, hideDone: get().hideDone, vim: get().vim, keyHints: get().keyHints })
   },
   setPresent: (present) => set({ present }),
   capture: (seed = "") => set({ overlay: "capture", captureSeed: seed }),
   setFlash: (flash) => set({ flash }),
   setVim: (vim) => {
     set({ vim })
-    persist({ groupBy: get().groupBy, hideDone: get().hideDone, vim })
+    persist({ groupBy: get().groupBy, hideDone: get().hideDone, vim, keyHints: get().keyHints })
+  },
+  setKeyHints: (keyHints) => {
+    set({ keyHints })
+    persist({ groupBy: get().groupBy, hideDone: get().hideDone, vim: get().vim, keyHints })
   },
   setArea: (area) => {
     if (get().screenShare) return

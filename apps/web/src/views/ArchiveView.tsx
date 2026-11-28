@@ -14,7 +14,6 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
-import { Kbd } from "@/components/ui/kbd"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { StatusGlyph } from "@/components/app/status"
@@ -25,7 +24,7 @@ import { cn } from "@/lib/utils"
 const ago = (iso: string | null) => {
   if (!iso) return ""
   const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000)
-  if (minutes < 1) return "just now"
+  if (minutes < 1) return "Just now"
   if (minutes < 60) return `${minutes} min ago`
   const hours = Math.round(minutes / 60)
   if (hours < 24) return `${hours} h ago`
@@ -45,7 +44,7 @@ export function ArchiveView() {
     <div className="mx-auto flex max-w-4xl flex-col gap-6 p-4 sm:p-6">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
         <h1 className="text-[1.6rem] leading-none font-bold tracking-tight">
-          archive<span className="animate-caret text-primary">_</span>
+          Archive<span className="animate-caret text-primary">_</span>
         </h1>
         <span className="text-muted-foreground">
           {total} item{total === 1 ? "" : "s"}
@@ -54,18 +53,18 @@ export function ArchiveView() {
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground hover:text-destructive">
-                <Trash2 /> empty archive
+                <Trash2 /> Empty archive
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>delete {total} item{total === 1 ? "" : "s"} for good?</AlertDialogTitle>
-                <AlertDialogDescription>archived tasks and notes are erased. this cannot be undone.</AlertDialogDescription>
+                <AlertDialogTitle>Delete {total} item{total === 1 ? "" : "s"} for good?</AlertDialogTitle>
+                <AlertDialogDescription>Archived tasks and notes are erased. This cannot be undone.</AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>keep them</AlertDialogCancel>
+                <AlertDialogCancel>Keep them</AlertDialogCancel>
                 <AlertDialogAction className="bg-destructive text-white hover:bg-destructive/90" onClick={() => actions.empty.mutate()}>
-                  delete for good
+                  Delete for good
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -82,15 +81,15 @@ export function ArchiveView() {
       ) : total === 0 ? (
         <Empty className="border border-dashed">
           <EmptyHeader>
-            <EmptyTitle>nothing archived</EmptyTitle>
+            <EmptyTitle>Nothing archived</EmptyTitle>
             <EmptyDescription>
-              press <Kbd>⌫</Kbd> on a task to archive it. it waits here until you restore it or delete it for good.
+              Tasks and notes you archive wait here until you restore them or delete them for good.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
         <>
-          <Section title="tasks" count={tasks.length}>
+          <Section title="Tasks" count={tasks.length}>
             {tasks.map((t) => (
               <Row
                 key={t.id}
@@ -103,12 +102,12 @@ export function ArchiveView() {
               />
             ))}
           </Section>
-          <Section title="notes" count={notes.length}>
+          <Section title="Notes" count={notes.length}>
             {notes.map((n) => (
               <Row
                 key={n.id}
                 icon={<NotebookPen className="mx-1 size-4 text-muted-foreground" />}
-                title={n.title || "untitled"}
+                title={n.title || "Untitled"}
                 meta={<NoteMeta note={n} />}
                 when={ago(n.archivedAt)}
                 onRestore={() => actions.restoreNote.mutate(n.id)}
@@ -193,7 +192,7 @@ function Row({
               <RotateCcw />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>restore</TooltipContent>
+          <TooltipContent>Restore</TooltipContent>
         </Tooltip>
         <Button
           variant="ghost"
@@ -202,7 +201,7 @@ function Row({
           onClick={() => (armed ? onPurge() : setArmed(true))}
           className={cn("w-[5.5rem] justify-center transition-colors", armed ? "bg-destructive/15 text-destructive hover:bg-destructive/25 hover:text-destructive" : "text-muted-foreground hover:text-destructive")}
         >
-          {armed ? "sure?" : <><Trash2 /> delete</>}
+          {armed ? "Sure?" : <><Trash2 /> Delete</>}
         </Button>
       </div>
     </li>

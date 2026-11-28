@@ -1,4 +1,4 @@
-import { addTask, card, expect, test, today } from "./fixtures"
+import { addTask, card, doneToday, expect, test, today } from "./fixtures"
 
 const monthsAgo = (n: number) => {
   const d = new Date()
@@ -15,13 +15,13 @@ test("sums up the month, steps back through months, and opens a past day", async
   await addTask(page, "Finish the report #acme @sam ^today")
   await card(page, "Finish the report").click()
   await page.keyboard.press("x")
-  await expect(page.locator('[data-col="done"]')).toContainText("Finish the report")
+  await expect(await doneToday(page)).toContainText("Finish the report")
 
   await page.keyboard.press("Escape")
   await page.keyboard.press("g")
   await page.keyboard.press("h")
-  await expect(page.getByRole("heading", { name: /history/ })).toBeVisible()
-  await expect(page.getByLabel("summary")).toContainText("done1")
+  await expect(page.getByRole("heading", { name: /history/i })).toBeVisible()
+  await expect(page.getByLabel("summary")).toContainText("Done1")
   await expect(page.getByRole("region", { name: "projects" })).toContainText("#acme")
   await expect(card(page, "Finish the report")).toBeVisible()
 
@@ -56,5 +56,5 @@ test("shows what a past day left open after it rolled over, and the task's activ
 
   await card(page, "Never got to it").click()
   await page.keyboard.press("Enter")
-  await expect(page.getByRole("region", { name: "activity" })).toContainText(/left open on \w+ \d\d \w+, moved to/)
+  await expect(page.getByRole("region", { name: "activity" })).toContainText(/Left open on \w+ \d\d \w+, moved to/)
 })

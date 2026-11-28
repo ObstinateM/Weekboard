@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test"
-import { addTask, card, expect, test } from "./fixtures"
+import { addTask, card, doneToday, expect, test } from "./fixtures"
 
 test("captures a task with tokens and plans it", async ({ app: page }) => {
   await addTask(page, "Write the release notes #launch @sam ^today")
@@ -23,7 +23,7 @@ test("moves with j/k and completes with x, with undo", async ({ app: page }) => 
   await expect(selected).toContainText("First inbox task")
 
   await page.keyboard.press("x")
-  await expect(page.locator('[data-col="done"]')).toContainText("First inbox task")
+  await expect(await doneToday(page)).toContainText("First inbox task")
   await expect(selected).toContainText("Second inbox task")
   await page.getByRole("button", { name: "undo" }).click()
   await expect(page.locator('[data-col="inbox"]')).toContainText("First inbox task")
@@ -32,12 +32,12 @@ test("moves with j/k and completes with x, with undo", async ({ app: page }) => 
 test("sets a status from the status menu on click", async ({ app: page }) => {
   await addTask(page, "Needs a status")
   await card(page, "Needs a status").getByRole("button", { name: /status/ }).click()
-  await page.getByRole("menuitemradio", { name: /waiting/ }).click()
-  await expect(card(page, "Needs a status")).toContainText("waiting")
+  await page.getByRole("menuitemradio", { name: /waiting/i }).click()
+  await expect(card(page, "Needs a status")).toContainText("Waiting")
 })
 
 test("opens details, edits notes, and closes by clicking outside", async ({ app: page }) => {
-  await addTask(page, "Detailed task")
+  await addTask(page, "Detailed task ^today")
   await card(page, "Detailed task").dblclick()
   const sheet = page.getByRole("dialog")
   await expect(sheet.getByLabel("title")).toHaveValue("Detailed task")
@@ -52,7 +52,7 @@ test("pushes a task to tomorrow with >", async ({ app: page }) => {
   await addTask(page, "Push me ^today")
   await card(page, "Push me").click()
   await page.keyboard.press(">")
-  await expect(page.locator('section[aria-label="upcoming"]')).toContainText("Push me")
+  await expect(page.locator('section[aria-label="coming up"]')).toContainText("Push me")
 })
 
 test("ticks a carried-over task as done yesterday, from the card menu or with X", async ({ app: page }) => {
@@ -69,7 +69,7 @@ test("ticks a carried-over task as done yesterday, from the card menu or with X"
 
   await card(page, "Forgot to tick this").hover()
   await card(page, "Forgot to tick this").getByRole("button", { name: "more actions" }).click()
-  await page.getByRole("menuitem", { name: /done yesterday/ }).click()
+  await page.getByRole("menuitem", { name: /done yesterday/i }).click()
   await expect(page.getByText("done yesterday · Forgot to tick this")).toBeVisible()
   await expect(card(page, "Forgot to tick this")).toHaveCount(0)
 
@@ -85,7 +85,7 @@ test("ticks a carried-over task as done yesterday, from the card menu or with X"
 
   await card(page, "Forgot to tick this").click()
   await page.keyboard.press("Enter")
-  await expect(page.getByRole("region", { name: "activity" })).toContainText(/done, finished on \w+ \d\d \w+/)
+  await expect(page.getByRole("region", { name: "activity" })).toContainText(/Done, finished on \w+ \d\d \w+/)
 })
 
 test("completes tokens while typing and renders backticks as code", async ({ app: page }) => {
@@ -116,8 +116,8 @@ test("completes tokens while typing and renders backticks as code", async ({ app
   const c = card(page, "Clean")
   await expect(c.locator("code")).toHaveText("rm -rf #tmp")
   await expect(c).toContainText("#launchpad")
-  await expect(c).toContainText("blocked")
-  await expect(page.locator('[data-col="today-open"]')).toContainText("Clean")
+  await expect(c).toContainText("Blocked")
+  await expect(page.locator('[data-col="today-waiting"]')).toContainText("Clean")
 })
 
 test("edits tags and people as completed chips in the sheet", async ({ app: page }) => {
@@ -162,24 +162,27 @@ test("edits tags and people as completed chips in the sheet", async ({ app: page
   await expect(c).toContainText("@sam")
 })
 
-test("keeps today forward and brings back the column holding the selection", async ({ app: page }) => {
-  await addTask(page, "Today thing ^today")
+test("puts started work first, and walks between today and the side column with h and l", async ({ app: page }) => {
+  await addTask(page, "Write the brief ^today")
+  await addTask(page, "Review the deck ^today")
   await addTask(page, "Inbox thing")
-  await addTask(page, "Later thing ^tom")
-  const inbox = page.locator('[data-col="inbox"]')
-  const upcoming = page.locator('section[aria-label="upcoming"]')
+  const started = page.locator('[data-col="today-doing"]')
+  await expect(started).toHaveCount(0)
 
-  await card(page, "Today thing").click()
-  await expect(inbox).toHaveAttribute("data-receded", "true")
-  await expect(upcoming).toHaveAttribute("data-receded", "true")
+  await card(page, "Review the deck").hover()
+  await card(page, "Review the deck").getByRole("button", { name: "Start" }).click()
+  await expect(started).toContainText("Review the deck")
+  await expect(page.locator('[data-col="today-open"]')).not.toContainText("Review the deck")
 
-  await page.keyboard.press("h")
+  await card(page, "Write the brief").click()
+  await page.keyboard.press("l")
   await expect(page.locator('[data-task-card][data-selected="true"]')).toContainText("Inbox thing")
-  await expect(inbox).toHaveAttribute("data-receded", "false")
+  await page.keyboard.press("h")
+  await expect(page.locator('[data-task-card][data-selected="true"]')).not.toContainText("Inbox thing")
 
-  await card(page, "Later thing").click()
-  await expect(upcoming).toHaveAttribute("data-receded", "false")
-  await expect(inbox).toHaveAttribute("data-receded", "true")
+  await card(page, "Review the deck").hover()
+  await card(page, "Review the deck").getByRole("button", { name: "Pause" }).click()
+  await expect(started).toHaveCount(0)
 })
 
 for (const [how, close] of [
@@ -188,7 +191,7 @@ for (const [how, close] of [
   ["a click outside", (page: Page) => page.mouse.click(200, 450)]
 ] as const) {
   test(`saves notes still being typed when the sheet closes with ${how}`, async ({ app: page }) => {
-    await addTask(page, "Quick notes")
+    await addTask(page, "Quick notes ^today")
     await card(page, "Quick notes").dblclick()
     const sheet = page.getByRole("dialog")
     await sheet.getByLabel("description").fill("typed and gone")
@@ -202,7 +205,7 @@ for (const [how, close] of [
 }
 
 test("renders the description, ticks its steps and counts them on the card", async ({ app: page }) => {
-  await addTask(page, "Ship the migration")
+  await addTask(page, "Ship the migration ^today")
   await card(page, "Ship the migration").dblclick()
   const sheet = page.getByRole("dialog")
   await sheet.getByLabel("description").fill("Move the **invoices**.\n- [x] backfill\n- [ ] run on staging")

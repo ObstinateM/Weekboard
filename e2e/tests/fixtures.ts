@@ -15,7 +15,7 @@ export const test = base.extend<{ user: { email: string; password: string }; app
     const r = await page.request.post("/auth/password/signup", { data: { ...user, name: "Tester" } })
     expect(r.ok()).toBeTruthy()
     await page.goto("/")
-    await expect(page.getByRole("heading", { name: /today/ })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible()
     await use(page)
   }
 })
@@ -29,6 +29,13 @@ export const addTask = async (page: Page, line: string) => {
   await input.fill(line)
   await input.press("Enter")
   await expect(input).toBeHidden()
+}
+
+// Today keeps what was finished folded away under "Done today".
+export const doneToday = async (page: Page) => {
+  const trigger = page.getByRole("button", { name: /Done today/ })
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click()
+  return page.locator('[data-col="done"]')
 }
 
 export { expect }

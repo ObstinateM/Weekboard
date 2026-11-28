@@ -5,59 +5,59 @@ import { useUi } from "@/lib/store"
 
 const SECTIONS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, ReadonlyArray<string>]>]> = [
   [
-    "move",
+    "Move around",
     [
-      ["up / down", ["k", "j"]],
-      ["left / right", ["h", "l"]],
-      ["first / last", ["g g", "G"]],
-      ["today · board · notes", ["g t", "g b", "g n"]],
-      ["history · archive", ["g h", "g a"]],
-      ["previous / next period in history", ["[", "]"]],
-      ["filter", ["/"]],
-      ["show all · work · personal", ["a"]],
-      ["screen sharing: only work, locked", ["P"]],
-      ["command palette", [":", "⌘k"]]
+      ["Up / down", ["k", "j"]],
+      ["Left / right", ["h", "l"]],
+      ["First / last", ["g g", "G"]],
+      ["Today · board · meeting notes", ["g t", "g b", "g n"]],
+      ["History · archive", ["g h", "g a"]],
+      ["Previous / next period in history", ["[", "]"]],
+      ["Filter", ["/"]],
+      ["Show all · work · personal", ["a"]],
+      ["Screen sharing: only work, locked", ["P"]],
+      ["Command palette", [":", "⌘k"]]
     ]
   ],
   [
-    "selected task",
+    "Selected task",
     [
-      ["details", ["↵", "o"]],
-      ["done / undo", ["x"]],
-      ["done yesterday", ["X"]],
-      ["cycle status", ["s"]],
-      ["set status", ["1", "…", "6"]],
-      ["next day / previous day", [">", "<"]],
-      ["work ↔ personal", ["A"]],
-      ["plan for today", ["t"]],
-      ["drop", ["d d"]],
-      ["archive (undo in the toast)", ["⌫"]]
+      ["Details", ["↵", "o"]],
+      ["Done / undo", ["x"]],
+      ["Done yesterday", ["X"]],
+      ["Cycle status", ["s"]],
+      ["Set status", ["1", "…", "6"]],
+      ["Next day / previous day", [">", "<"]],
+      ["Work ↔ personal", ["A"]],
+      ["Plan for today", ["t"]],
+      ["Drop", ["d d"]],
+      ["Archive (you can undo it)", ["⌫"]]
     ]
   ],
   [
-    "create",
+    "Create",
     [
-      ["new task", ["c"]],
-      ["new task on selected day", ["C"]],
-      ["new meeting note", ["n"]]
+      ["New task", ["c"]],
+      ["New task on the selected day", ["C"]],
+      ["New meeting note", ["n"]]
     ]
   ],
   [
-    "note text, with vim keys on (account menu)",
+    "Note text, with vim keys on (account menu)",
     [
-      ["insert · visual · line", ["i", "v", "V"]],
-      ["operators, counts, text objects", ["d 5 j", "c i w"]],
-      ["system clipboard", ["\" + y", "\" + p"]],
-      ["normal mode, then leave", ["esc", "esc"]]
+      ["Insert · visual · line", ["i", "v", "V"]],
+      ["Operators, counts, text objects", ["d 5 j", "c i w"]],
+      ["System clipboard", ["\" + y", "\" + p"]],
+      ["Normal mode, then leave", ["esc", "esc"]]
     ]
   ],
   [
-    "board",
+    "Board",
     [
-      ["cycle grouping", ["v"]],
-      ["hide done", ["H"]],
-      ["present", ["p"]],
-      ["close anything", ["esc"]]
+      ["Cycle grouping", ["v"]],
+      ["Hide done", ["H"]],
+      ["Present", ["p"]],
+      ["Close anything", ["esc"]]
     ]
   ]
 ]
@@ -69,8 +69,8 @@ export function HelpDialog() {
     <Dialog open={overlay === "help"} onOpenChange={(o) => !o && setOverlay(null)}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="text-[1.3rem]">keys</DialogTitle>
-          <DialogDescription className="sr-only">keyboard shortcuts</DialogDescription>
+          <DialogTitle className="text-[1.3rem]">Keyboard shortcuts</DialogTitle>
+          <DialogDescription className="sr-only">Every key and what it does</DialogDescription>
         </DialogHeader>
         <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
           {SECTIONS.map(([title, rows]) => (

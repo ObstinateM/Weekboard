@@ -1,19 +1,19 @@
 import { Archive as ArchiveIcon, CalendarDays, Plus, Share2, Users } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation, useParams, useSearch } from "wouter"
-import { AREAS, fromDayKey, type Note, parseNote, relativeDay, shortDay, type Task, toDayKey } from "@weekboard/domain"
+import { fromDayKey, type Note, parseNote, relativeDay, shortDay, type Task, toDayKey } from "@weekboard/domain"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
-import { Kbd } from "@/components/ui/kbd"
+import { Hint } from "@/components/app/Keys"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Spinner } from "@/components/ui/spinner"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { NoteText, Tokens } from "@/components/app/NoteText"
-import { AreaDot, AreaToggle } from "@/components/app/Area"
+import { AreaDot, AreaToggle, AREA_CHOICES } from "@/components/app/Area"
 import { ShareDialog } from "@/components/app/ShareDialog"
 import { StatusGlyph } from "@/components/app/status"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -59,7 +59,7 @@ export function NotesView() {
       >
         <span className="flex items-center gap-1.5 truncate font-bold">
           {showArea && <AreaDot area={n.area} />}
-          {n.title || "untitled"}
+          {n.title || "Untitled"}
         </span>
         <span className="truncate text-[0.8rem] text-muted-foreground">
           {relativeDay(n.date, today)} · {n.time}
@@ -77,20 +77,20 @@ export function NotesView() {
           <div className="flex flex-col gap-0.5 p-3">
             <Button variant="outline" size="sm" className="mb-2 justify-between" onClick={newNote}>
               <span className="flex items-center gap-1.5">
-                <Plus /> meeting note
+                <Plus /> Meeting note
               </span>
-              <Kbd>n</Kbd>
+              <Hint>n</Hint>
             </Button>
             {own.map(item)}
             {shared.length > 0 && (
               <>
                 <h3 className="label rule mt-4 mb-1 px-1">
-                  <Users className="size-3.5" /> shared with you
+                  <Users className="size-3.5" /> Shared with you
                 </h3>
                 {shared.map(item)}
               </>
             )}
-            {!isPending && visible.length === 0 && <p className="px-2 py-3 text-[0.85rem] text-muted-foreground">{filter ? "no note matches" : "no notes yet"}</p>}
+            {!isPending && visible.length === 0 && <p className="px-2 py-3 text-[0.85rem] text-muted-foreground">{filter ? "No note matches" : "No notes yet"}</p>}
           </div>
         </ScrollArea>
       </aside>
@@ -101,15 +101,15 @@ export function NotesView() {
           !isPending && (
             <Empty className="h-full">
               <EmptyHeader>
-                <EmptyTitle>{id ? "this note is gone" : "no note open"}</EmptyTitle>
+                <EmptyTitle>{id ? "This note is gone" : "No note open"}</EmptyTitle>
                 <EmptyDescription>
-                  write one during a meeting. lines starting with <code className="text-primary">!</code> are decisions, lines starting with{" "}
+                  Write one during a meeting. Lines starting with <code className="text-primary">!</code> are decisions, lines starting with{" "}
                   <code className="text-st-doing">&gt;</code> become tasks.
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
                 <Button onClick={newNote}>
-                  <Plus /> meeting note
+                  <Plus /> Meeting note
                 </Button>
               </EmptyContent>
             </Empty>
@@ -177,12 +177,12 @@ function NoteEditor({ note }: { note: Note }) {
               textRef.current?.focus()
             }
           }}
-          placeholder="meeting title"
+          placeholder="Meeting title"
           className="h-auto border-none bg-transparent px-0 !text-[1.6rem] leading-tight font-bold shadow-none focus-visible:ring-0 dark:bg-transparent"
           aria-label="title"
         />
         <span className="flex w-16 shrink-0 items-center justify-end gap-1.5 text-[0.8rem] text-muted-foreground" aria-live="polite">
-          {saving ? <Spinner className="size-3.5" /> : note.canEdit ? "saved" : "read-only"}
+          {saving ? <Spinner className="size-3.5" /> : note.canEdit ? "Saved" : "Read-only"}
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-[0.9rem]">
@@ -216,7 +216,7 @@ function NoteEditor({ note }: { note: Note }) {
               className="h-6 w-24 border-none bg-transparent px-1 shadow-none dark:bg-transparent"
               aria-label="time"
             />
-            <AreaToggle label="area" size="sm" value={note.area} options={AREAS} onChange={(area) => actions.update.mutate({ id: note.id, patch: { area } })} />
+            <AreaToggle label="area" size="sm" value={note.area} options={AREA_CHOICES} onChange={(area) => actions.update.mutate({ id: note.id, patch: { area } })} />
           </>
         ) : (
           <span className="text-muted-foreground">
@@ -232,7 +232,7 @@ function NoteEditor({ note }: { note: Note }) {
         {note.canEdit && (
           <div className="ml-auto flex items-center gap-1">
             <Button variant="ghost" size="xs" onClick={() => setShareOpen(true)}>
-              <Share2 /> share{note.shares.length > 0 || note.publicToken ? ` · ${note.shares.length + (note.publicToken ? 1 : 0)}` : ""}
+              <Share2 /> Share{note.shares.length > 0 || note.publicToken ? ` · ${note.shares.length + (note.publicToken ? 1 : 0)}` : ""}
             </Button>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -249,7 +249,7 @@ function NoteEditor({ note }: { note: Note }) {
                   <ArchiveIcon />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>archive, with its untouched actions</TooltipContent>
+              <TooltipContent>Archive, with its untouched actions</TooltipContent>
             </Tooltip>
           </div>
         )}
@@ -268,18 +268,18 @@ function NoteEditor({ note }: { note: Note }) {
           queue({ text: v })
         }}
         onBlur={flush}
-        placeholder={"attendees, context…\n\n! a decision\n> an action @who ^fri"}
+        placeholder={"Attendees, context…\n\n! a decision\n> an action @who ^fri"}
         className="min-h-0 flex-1 text-[1.02rem] leading-relaxed [&_.cm-editor]:h-full [&_.cm-scroller]:px-4 [&_.cm-scroller]:py-4 sm:[&_.cm-scroller]:px-6 [&_.cm-vim-panel]:px-4 sm:[&_.cm-vim-panel]:px-6"
       />
       <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-border px-4 py-2 text-[0.8rem] text-muted-foreground sm:px-6">
         <span>
-          <code className="text-primary">! </code>decision
+          <code className="text-primary">! </code>Decision
         </span>
         <span>
-          <code className="text-st-doing">&gt; </code>action → task
+          <code className="text-st-doing">&gt; </code>Action → task
         </span>
         <span>
-          in actions: <span className="text-primary">#tag</span> <span className="text-foreground/75">@who</span> <span className="text-st-waiting">^fri</span> !waiting
+          In actions: <span className="text-primary">#tag</span> <span className="text-foreground/75">@who</span> <span className="text-st-waiting">^fri</span> !waiting
         </span>
       </div>
     </div>
@@ -293,7 +293,7 @@ function NoteEditor({ note }: { note: Note }) {
     <ScrollArea className="h-full bg-card/30">
       <div className="flex flex-col gap-5 p-4">
         <section>
-          <h3 className="label rule mb-2">decisions · {parsed.decisions.length}</h3>
+          <h3 className="label rule mb-2">Decisions · {parsed.decisions.length}</h3>
           {parsed.decisions.length > 0 ? (
             <ul className="flex flex-col gap-1.5">
               {parsed.decisions.map((d, i) => (
@@ -303,11 +303,11 @@ function NoteEditor({ note }: { note: Note }) {
               ))}
             </ul>
           ) : (
-            <p className="text-[0.85rem] text-muted-foreground">start a line with <code className="text-primary">! </code></p>
+            <p className="text-[0.85rem] text-muted-foreground">Start a line with <code className="text-primary">! </code></p>
           )}
         </section>
         <section>
-          <h3 className="label rule mb-2">actions → tasks · {linked.length}</h3>
+          <h3 className="label rule mb-2">Actions → tasks · {linked.length}</h3>
           {linked.length > 0 ? (
             <ul className="flex flex-col gap-1">
               {linked.map((t) => (
@@ -315,7 +315,7 @@ function NoteEditor({ note }: { note: Note }) {
               ))}
             </ul>
           ) : (
-            <p className="text-[0.85rem] text-muted-foreground">start a line with <code className="text-st-doing">&gt; </code> and it lands on your board</p>
+            <p className="text-[0.85rem] text-muted-foreground">Start a line with <code className="text-st-doing">&gt; </code> and it lands on your board</p>
           )}
         </section>
       </div>
@@ -347,7 +347,7 @@ function NoteEditor({ note }: { note: Note }) {
         <ShareDialog
           open={shareOpen}
           onOpenChange={setShareOpen}
-          title={note.title || "untitled"}
+          title={note.title || "Untitled"}
           kind="note"
           shares={note.shares}
           publicUrl={note.publicToken ? `${window.location.origin}/s/n/${note.publicToken}` : null}

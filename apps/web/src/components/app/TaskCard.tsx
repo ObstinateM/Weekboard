@@ -1,16 +1,16 @@
-import { ArrowRight, CornerDownLeft, ListChecks } from "lucide-react"
+import { ArrowRight, CornerDownLeft, ListChecks, Pause, Play } from "lucide-react"
 import { type DragEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react"
-import { countSteps, isClosed, relativeDay, type Task } from "@weekboard/domain"
+import { countSteps, isClosed, plainText, relativeDay, type Task } from "@weekboard/domain"
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
-import { Kbd } from "@/components/ui/kbd"
+import { Hint } from "./Keys"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useTaskActions } from "@/lib/queries"
 import { useShownArea, useUi } from "@/lib/store"
 import { AreaDot } from "./Area"
 import { cn } from "@/lib/utils"
-import { STATUS_META, StatusGlyph } from "./status"
+import { STATUS_LABEL, STATUS_META, StatusGlyph } from "./status"
 import { CodeText } from "./CodeText"
 import { Markdown } from "./Markdown"
 import { TaskMenuButton, TaskMenuItems, TaskStatusItems } from "./TaskMenu"
@@ -24,9 +24,14 @@ interface Props {
   dim?: boolean
   /** Lines of description shown under the title; 0 hides it. */
   excerpt?: 0 | 2 | 3
+  /** "row": a list line with a one-line preview and start/pause, for today's list. */
+  variant?: "card" | "row"
+  /** Title only, for side lists. */
+  dense?: boolean
 }
 
-export function TaskCard({ task, all, showDay, showSource = true, readOnly, dim, excerpt = 2 }: Props) {
+export function TaskCard({ task, all, showDay, showSource = true, readOnly, dim, excerpt = 2, variant = "card", dense = false }: Props) {
+  const row = variant === "row"
   const selected = useUi((s) => s.selected === task.id)
   const flash = useUi((s) => s.flash === task.id)
   const select = useUi((s) => s.select)
@@ -56,7 +61,8 @@ export function TaskCard({ task, all, showDay, showSource = true, readOnly, dim,
       onClick={() => select(task.id)}
       onDoubleClick={() => !readOnly && open(task.id)}
       className={cn(
-        "group/card relative flex animate-rise items-start gap-1.5 rounded-md border border-transparent bg-card/70 py-1.5 pr-2 pl-1 transition-[border-color,background-color,opacity,box-shadow] duration-150",
+        "group/card relative flex animate-rise items-start gap-1.5 rounded-md border border-transparent transition-[border-color,background-color,opacity,box-shadow] duration-150",
+        row ? (dense ? "py-1 pr-1.5 pl-1" : "py-2 pr-2 pl-1.5") : "bg-card/70 py-1.5 pr-2 pl-1",
         "hover:border-border hover:bg-card",
         "data-[selected=true]:border-primary/60 data-[selected=true]:bg-card data-[selected=true]:shadow-[0_0_0_3px_var(--glow)]",
         flash && "animate-flash",
@@ -83,7 +89,7 @@ export function TaskCard({ task, all, showDay, showSource = true, readOnly, dim,
                 select(task.id)
               }}
               className="mt-px rounded-sm transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={`status: ${task.status}`}
+              aria-label={`status: ${STATUS_LABEL[task.status]}`}
             >
               <StatusGlyph status={task.status} />
             </button>
@@ -97,22 +103,50 @@ export function TaskCard({ task, all, showDay, showSource = true, readOnly, dim,
       )}
 
       <div className="min-w-0 flex-1">
-        <div className="leading-snug break-words">
+        <div className={cn("leading-snug break-words", row && !dense && "font-bold", dense && "text-[0.95rem]")}>
           {showArea && <AreaDot area={task.area} className="mr-1.5 mb-0.5 align-middle" />}
-          <span className={cn("strike", closed && "text-muted-foreground")} data-on={closed}>
+          <span className={cn("strike", closed && "font-normal text-muted-foreground")} data-on={closed}>
             <CodeText text={task.title} />
           </span>
         </div>
-        {excerpt !== 0 && task.notes.trim() && !closed && (
-          <Excerpt lines={excerpt}>
-            <Markdown src={task.notes} compact />
-          </Excerpt>
-        )}
-        <Meta task={task} showDay={showDay} showSource={showSource} slipped={slipped} openDeps={openDeps} depsCount={deps.length} blocks={blocks.length} today={today} />
+        {row
+          ? !dense && task.notes.trim() && !closed && <p className="truncate text-[0.88rem] text-muted-foreground">{plainText(task.notes)}</p>
+          : excerpt !== 0 && task.notes.trim() && !closed && (
+            <Excerpt lines={excerpt}>
+              <Markdown src={task.notes} compact />
+            </Excerpt>
+          )}
+        <Meta task={task} showDay={showDay} showSource={showSource && !dense} slipped={slipped} openDeps={openDeps} depsCount={deps.length} blocks={blocks.length} today={today} row={row} />
       </div>
 
       {!readOnly && (
-        <div className="flex shrink-0 translate-x-1 items-center gap-0.5 opacity-0 transition-all duration-150 group-hover/card:translate-x-0 group-hover/card:opacity-100 group-data-[selected=true]/card:translate-x-0 group-data-[selected=true]/card:opacity-100 [@media(hover:none)]:opacity-100">
+        <div
+          className={cn(
+            "flex shrink-0 items-center gap-0.5 transition-opacity duration-150 group-hover/card:opacity-100 group-data-[selected=true]/card:opacity-100 [@media(hover:none)]:opacity-100",
+            dense ? "opacity-0" : "opacity-40"
+          )}
+        >
+          {row && !dense && (task.status === "todo" || task.status === "doing") && (
+            <Button
+              variant="ghost"
+              size="xs"
+              className="text-muted-foreground"
+              onClick={(e) => {
+                e.stopPropagation()
+                actions.setStatus(task.id, task.status === "doing" ? "todo" : "doing")
+              }}
+            >
+              {task.status === "doing" ? (
+                <>
+                  <Pause /> Pause
+                </>
+              ) : (
+                <>
+                  <Play /> Start
+                </>
+              )}
+            </Button>
+          )}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -128,7 +162,7 @@ export function TaskCard({ task, all, showDay, showSource = true, readOnly, dim,
               </Button>
             </TooltipTrigger>
             <TooltipContent>
-              next day <Kbd>&gt;</Kbd>
+              next day <Hint>&gt;</Hint>
             </TooltipContent>
           </Tooltip>
           <Tooltip>
@@ -146,7 +180,7 @@ export function TaskCard({ task, all, showDay, showSource = true, readOnly, dim,
               </Button>
             </TooltipTrigger>
             <TooltipContent>
-              details <Kbd>↵</Kbd>
+              details <Hint>↵</Hint>
             </TooltipContent>
           </Tooltip>
           <TaskMenuButton task={task} />
@@ -177,7 +211,8 @@ function Meta({
   openDeps,
   depsCount,
   blocks,
-  today
+  today,
+  row
 }: {
   task: Task
   showDay?: boolean
@@ -187,19 +222,21 @@ function Meta({
   depsCount: number
   blocks: number
   today: string
+  row?: boolean
 }) {
   const bits: Array<React.ReactNode> = []
-  if (task.status !== "todo" && task.status !== "done") {
+  // In today's list, "in progress" already has its own group.
+  if (task.status !== "todo" && task.status !== "done" && !(row && task.status === "doing")) {
     bits.push(
       <span key="st" className={cn("font-bold", STATUS_META[task.status].text)}>
-        {task.status}
+        {STATUS_LABEL[task.status]}
       </span>
     )
   }
   if (slipped) {
     bits.push(
-      <span key="slip" className="font-bold text-st-waiting" title={`carried over ${task.slip}×`}>
-        ↻{task.slip}
+      <span key="slip" className="font-bold text-st-waiting" title={`Moved from an earlier day ${task.slip}×`}>
+        carried over {task.slip}×
       </span>
     )
   }
@@ -209,14 +246,14 @@ function Meta({
   if (openDeps.length > 0) {
     bits.push(
       <span key="dep" className="text-st-blocked" title={openDeps.map((d) => d.title).join(", ")}>
-        after “{openDeps[0]!.title.length > 26 ? `${openDeps[0]!.title.slice(0, 25)}…` : openDeps[0]!.title}”{openDeps.length > 1 ? ` +${openDeps.length - 1}` : ""}
+        waits for “{openDeps[0]!.title.length > 26 ? `${openDeps[0]!.title.slice(0, 25)}…` : openDeps[0]!.title}”{openDeps.length > 1 ? ` +${openDeps.length - 1}` : ""}
       </span>
     )
   } else if (depsCount > 0 && !isClosed(task.status)) {
-    bits.push(<span key="dep-ok">deps done</span>)
+    bits.push(<span key="dep-ok">ready: what it waited for is done</span>)
   }
-  if (blocks > 0 && !isClosed(task.status)) bits.push(<span key="blk" className="text-foreground/75">blocks {blocks}</span>)
-  if (showSource && task.sourceNoteTitle) bits.push(<span key="src" className="italic">from {task.sourceNoteTitle || "note"}</span>)
+  if (blocks > 0 && !isClosed(task.status)) bits.push(<span key="blk" className="text-foreground/75">holds up {blocks}</span>)
+  if (showSource && task.sourceNoteTitle) bits.push(<span key="src" className="italic">from {task.sourceNoteTitle || "a note"}</span>)
   const steps = countSteps(task.notes)
   if (steps.total > 0) {
     bits.push(

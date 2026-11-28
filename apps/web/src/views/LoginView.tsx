@@ -51,8 +51,8 @@ export function LoginView({ onSignedIn }: { onSignedIn: () => void }) {
                 (options.signup ? (
                   <Tabs value={mode} onValueChange={(v) => setMode(v as Mode)}>
                     <TabsList className="w-full">
-                      <TabsTrigger value="signin">sign in</TabsTrigger>
-                      <TabsTrigger value="signup">create account</TabsTrigger>
+                      <TabsTrigger value="signin">Sign in</TabsTrigger>
+                      <TabsTrigger value="signup">Create account</TabsTrigger>
                     </TabsList>
                     <TabsContent value="signin" className="pt-3">
                       <PasswordForm mode="signin" onSignedIn={onSignedIn} />
@@ -68,7 +68,7 @@ export function LoginView({ onSignedIn }: { onSignedIn: () => void }) {
               {options.oidc && (
                 <Button asChild size="lg" variant={options.password ? "outline" : "default"} className="w-full justify-between">
                   <a href={`/auth/login?return=${ret}`}>
-                    continue with {options.oidc} <ArrowRight />
+                    Continue with {options.oidc} <ArrowRight />
                   </a>
                 </Button>
               )}
@@ -115,16 +115,16 @@ function PasswordForm({ mode, onSignedIn }: { mode: Mode; onSignedIn: () => void
     <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
       {signup && (
         <Field>
-          <FieldLabel htmlFor={`${mode}-name`}>name</FieldLabel>
-          <Input id={`${mode}-name`} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="what people see when you share" />
+          <FieldLabel htmlFor={`${mode}-name`}>Name</FieldLabel>
+          <Input id={`${mode}-name`} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="What people see when you share" />
         </Field>
       )}
       <Field>
-        <FieldLabel htmlFor={`${mode}-email`}>email</FieldLabel>
+        <FieldLabel htmlFor={`${mode}-email`}>Email</FieldLabel>
         <Input id={`${mode}-email`} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoFocus />
       </Field>
       <Field>
-        <FieldLabel htmlFor={`${mode}-password`}>password</FieldLabel>
+        <FieldLabel htmlFor={`${mode}-password`}>Password</FieldLabel>
         <Input
           id={`${mode}-password`}
           type="password"
@@ -134,7 +134,7 @@ function PasswordForm({ mode, onSignedIn }: { mode: Mode; onSignedIn: () => void
           onChange={(e) => setPassword(e.target.value)}
           autoComplete={signup ? "new-password" : "current-password"}
         />
-        {signup && <FieldDescription>at least 10 characters</FieldDescription>}
+        {signup && <FieldDescription>At least 10 characters</FieldDescription>}
       </Field>
       {error && (
         <Alert variant="destructive" className="animate-rise py-2">
@@ -142,7 +142,7 @@ function PasswordForm({ mode, onSignedIn }: { mode: Mode; onSignedIn: () => void
         </Alert>
       )}
       <Button type="submit" size="lg" disabled={busy} className="w-full justify-between">
-        {signup ? "create account" : "sign in"} {busy ? <Spinner /> : <ArrowRight />}
+        {signup ? "Create account" : "Sign in"} {busy ? <Spinner /> : <ArrowRight />}
       </Button>
     </form>
   )

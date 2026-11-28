@@ -10,12 +10,22 @@ export const STATUS_META: Record<TaskStatus, { glyph: string; text: string; bg: 
   dropped: { glyph: "-", text: "text-st-dropped", bg: "bg-st-dropped", border: "border-st-dropped" }
 }
 
+/** Plain words for each status, as people read them. */
+export const STATUS_LABEL: Record<TaskStatus, string> = {
+  todo: "To do",
+  doing: "In progress",
+  blocked: "Blocked",
+  waiting: "Waiting",
+  done: "Done",
+  dropped: "Dropped"
+}
+
 export function StatusGlyph({ status, className }: { status: TaskStatus; className?: string }) {
   const meta = STATUS_META[status]
   return (
     <span
       key={status}
-      aria-label={status}
+      aria-label={STATUS_LABEL[status]}
       className={cn(
         "inline-flex h-[1.35em] w-[2.4ch] shrink-0 animate-pop items-center justify-center font-bold leading-none select-none",
         meta.text,
@@ -31,5 +41,5 @@ export function StatusGlyph({ status, className }: { status: TaskStatus; classNa
 
 export function StatusPill({ status }: { status: TaskStatus }) {
   const meta = STATUS_META[status]
-  return <span className={cn("text-[0.8rem] leading-5 font-bold lowercase", meta.text)}>{status}</span>
+  return <span className={cn("text-[0.8rem] leading-5 font-bold", meta.text)}>{STATUS_LABEL[status]}</span>
 }

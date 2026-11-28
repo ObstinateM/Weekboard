@@ -31,7 +31,7 @@ test("creates a token that reaches the api and mcp, and revokes it", async ({ ap
   await page.getByRole("button", { name: "done" }).click()
   await expect(page.getByText(`wbt_…${secret.slice(-4)}`)).toBeVisible()
   await page.getByRole("button", { name: "revoke hermes" }).click()
-  await page.getByRole("button", { name: "revoke", exact: true }).click()
+  await page.getByRole("button", { name: "Revoke", exact: true }).click()
   await expect(page.getByText("no tokens yet")).toBeVisible()
   expect((await request.get("/api/tasks", { headers: auth })).status()).toBe(401)
 })

@@ -21,6 +21,7 @@ import {
   type ViewCreate,
   type ViewUpdate
 } from "@weekboard/domain"
+import { STATUS_LABEL } from "@/components/app/status"
 import { api } from "./api"
 import { type AreaFilter, useShownArea } from "./store"
 import { useToday } from "./today"
@@ -118,6 +119,8 @@ export const useKnownTokens = () => {
     [tasks, notes]
   )
 }
+
+const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 const errorToast = (e: unknown) => toast.error(e instanceof Error ? e.message : "Something went wrong")
 
@@ -222,9 +225,9 @@ export const useTaskActions = () => {
       if (!t || t.status === status) return
       const before = { status: t.status, day: t.day }
       const late = status === "done" && doneOn !== undefined && doneOn < today
-      const label = late ? `done ${relativeDay(doneOn, today)}` : status === "done" || status === "dropped" ? status : `→ ${status}`
+      const label = late ? `Done ${relativeDay(doneOn, today)}` : status === "done" || status === "dropped" ? STATUS_LABEL[status] : `→ ${STATUS_LABEL[status]}`
       void patch(id, late ? { status, doneOn } : { status }).then(() =>
-        toast(`${label} · ${t.title}`, { action: { label: "undo", onClick: () => void patch(id, before) } })
+        toast(`${label} · ${t.title}`, { action: { label: "Undo", onClick: () => void patch(id, before) } })
       )
     },
     [patch, today]
@@ -256,7 +259,7 @@ export const useTaskActions = () => {
       if (!t) return
       const reopen = t.status === "dropped" ? { status: "todo" as const } : {}
       void patch(id, { day, carried: opts?.carried, ...reopen })
-      if (!opts?.quiet) toast(`${relativeDay(day, today)} · ${t.title}`)
+      if (!opts?.quiet) toast(`${capitalise(relativeDay(day, today))} · ${t.title}`)
     },
     [patch, today]
   )
@@ -265,7 +268,7 @@ export const useTaskActions = () => {
     (id: string, area: Area) => {
       const t = find(id)
       if (!t || t.area === area) return
-      void patch(id, { area }).then(() => toast(`→ ${area} · ${t.title}`, { action: { label: "undo", onClick: () => void patch(id, { area: t.area }) } }))
+      void patch(id, { area }).then(() => toast(`→ ${capitalise(area)} · ${t.title}`, { action: { label: "Undo", onClick: () => void patch(id, { area: t.area }) } }))
     },
     [patch]
   )
@@ -284,7 +287,7 @@ export const useTaskActions = () => {
     (id: string) => {
       const t = find(id)
       void removeMutation.mutateAsync(id).then(() =>
-        toast(`archived · ${t?.title ?? "task"}`, { action: { label: "undo", onClick: () => restoreMutation.mutate(id) } })
+        toast(`Archived · ${t?.title ?? "task"}`, { action: { label: "Undo", onClick: () => restoreMutation.mutate(id) } })
       )
     },
     [removeMutation, restoreMutation]
@@ -327,7 +330,7 @@ export const useRollover = () => {
       if (r.rolled > 0) {
         void qc.invalidateQueries({ queryKey: keys.tasks })
         void qc.invalidateQueries({ queryKey: keys.histories })
-        toast(`carried ${r.rolled} unfinished task${r.rolled > 1 ? "s" : ""} into today`)
+        toast(`Carried ${r.rolled} unfinished task${r.rolled > 1 ? "s" : ""} into today`)
       }
     }
   })
@@ -395,9 +398,9 @@ export const useNoteActions = () => {
         qc.setQueryData<ReadonlyArray<Note>>(keys.notes, (list) => list?.filter((n) => n.id !== id))
         refreshTasks()
         void qc.invalidateQueries({ queryKey: keys.archive })
-        toast(`archived · ${note?.title || "untitled"}`, {
+        toast(`Archived · ${note?.title || "Untitled"}`, {
           action: {
-            label: "undo",
+            label: "Undo",
             onClick: () =>
               void api((c) => c.archive.restoreNote({ params: { id } })).then((n) => {
                 setNote(n)
@@ -484,7 +487,7 @@ export const useArchiveActions = () => {
     restoreTask: useMutation({
       mutationFn: (id: string) => api((c) => c.archive.restoreTask({ params: { id } })),
       onMutate: (id) => drop("tasks", id),
-      onSuccess: (t) => toast(`restored · ${t.title}`),
+      onSuccess: (t) => toast(`Restored · ${t.title}`),
       onError: errorToast,
       onSettled: refresh
     }),
@@ -497,7 +500,7 @@ export const useArchiveActions = () => {
     restoreNote: useMutation({
       mutationFn: (id: string) => api((c) => c.archive.restoreNote({ params: { id } })),
       onMutate: (id) => drop("notes", id),
-      onSuccess: (n) => toast(`restored · ${n.title || "untitled"}`),
+      onSuccess: (n) => toast(`Restored · ${n.title || "Untitled"}`),
       onError: errorToast,
       onSettled: refresh
     }),
@@ -509,7 +512,7 @@ export const useArchiveActions = () => {
     }),
     empty: useMutation({
       mutationFn: () => api((c) => c.archive.empty()),
-      onSuccess: () => toast("archive emptied"),
+      onSuccess: () => toast("Archive emptied"),
       onError: errorToast,
       onSettled: refresh
     })
