@@ -1,5 +1,5 @@
 import { Context, Effect, Layer } from "effect"
-import { SqlClient } from "effect/unstable/sql"
+import { SqlClient } from "effect/sql"
 import { Forbidden, type GroupBy, Invalid, NotFound, SavedView, type ViewCreate, type ViewUpdate } from "@weekboard/domain"
 import { newToken, type Viewer } from "./Notes"
 import { type Row, str, strOrNull, toShares } from "./rows"

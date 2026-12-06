@@ -1,6 +1,6 @@
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
-import { McpProtocol, McpServer, Tool, Toolkit } from "effect/unstable/ai"
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http"
+import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai"
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import {
   Area,
   CurrentUser,

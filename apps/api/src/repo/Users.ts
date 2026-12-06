@@ -1,5 +1,5 @@
 import { Context, Effect, Layer, Option } from "effect"
-import { SqlClient } from "effect/unstable/sql"
+import { SqlClient } from "effect/sql"
 import { type Area, type CarryMode, Me } from "@weekboard/domain"
 import { type Row, str } from "./rows"
 

@@ -9,6 +9,6 @@ await build({
   format: "esm",
   sourcemap: true,
   minify: false,
-  banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
+  banner: { js: "import { createRequire as bannerCreateRequire } from 'node:module'; const require = bannerCreateRequire(import.meta.url);" },
   logLevel: "info"
 })

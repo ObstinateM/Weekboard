@@ -1,7 +1,7 @@
 import { PgClient } from "@effect/sql-pg"
 import { Effect, Redacted } from "effect"
-import { Reactivity } from "effect/unstable/reactivity"
-import type { SqlClient } from "effect/unstable/sql"
+import { Reactivity } from "effect/reactivity"
+import type { SqlClient } from "effect/sql"
 
 export const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL ?? "postgres://weekboard:weekboard@localhost:5439/weekboard_test"
 

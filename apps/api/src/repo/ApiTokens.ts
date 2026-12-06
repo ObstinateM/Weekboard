@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto"
 import { Context, Effect, Layer, Option } from "effect"
-import { SqlClient } from "effect/unstable/sql"
+import { SqlClient } from "effect/sql"
 import { ApiToken, ApiTokenCreated, Invalid, NotFound } from "@weekboard/domain"
 import type { SessionUser } from "../auth/Sessions"
 import { type Row, str, strOrNull } from "./rows"

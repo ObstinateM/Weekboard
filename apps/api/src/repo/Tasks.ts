@@ -1,5 +1,5 @@
-import { Context, Effect, Layer, Option } from "effect"
-import { SqlClient } from "effect/unstable/sql"
+import { Array as Arr, Context, Effect, Layer, Option } from "effect"
+import { SqlClient } from "effect/sql"
 import {
   diffDays,
   History,
@@ -80,11 +80,11 @@ export class Tasks extends Context.Service<Tasks, {
       })
 
       const record = (userId: string, id: string, today: string, list: ReadonlyArray<{ kind: TaskEventKind; from?: string | null; to?: string | null }>) =>
-        list.length === 0
-          ? Effect.void
-          : sql`INSERT INTO task_events ${sql.insert(list.map((e) => ({ task_id: id, user_id: userId, kind: e.kind, day: today, from_day: e.from ?? null, to_day: e.to ?? null })))}`.pipe(
+        Arr.isReadonlyArrayNonEmpty(list)
+          ? sql`INSERT INTO task_events ${sql.insert(Arr.map(list, (e) => ({ task_id: id, user_id: userId, kind: e.kind, day: today, from_day: e.from ?? null, to_day: e.to ?? null })))}`.pipe(
             Effect.asVoid
           )
+          : Effect.void
 
       const find = (userId: string, id: string) =>
         sql<Row>`
@@ -133,8 +133,8 @@ export class Tasks extends Context.Service<Tasks, {
           if (unique.some((d) => reaches(d))) return yield* new Invalid({ message: "That would make a dependency loop" })
         }
         yield* sql`DELETE FROM task_deps WHERE task_id = ${id}::uuid`
-        if (unique.length > 0) {
-          yield* sql`INSERT INTO task_deps ${sql.insert(unique.map((d) => ({ task_id: id, depends_on: d })))}`
+        if (Arr.isReadonlyArrayNonEmpty(unique)) {
+          yield* sql`INSERT INTO task_deps ${sql.insert(Arr.map(unique, (d) => ({ task_id: id, depends_on: d })))}`
         }
       }, Effect.catchTag("SqlError", Effect.die))
 

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto"
 import { Context, Effect, Layer, Option } from "effect"
-import { SqlClient } from "effect/unstable/sql"
+import { SqlClient } from "effect/sql"
 import { type Area, Forbidden, Invalid, Note, type NoteCreate, NotFound, type NoteUpdate, parseLine, parseNote } from "@weekboard/domain"
 import { json, type Row, str, strOrNull, toShares } from "./rows"
 import { isUuid } from "./Tasks"

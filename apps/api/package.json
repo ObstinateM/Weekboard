@@ -11,10 +11,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@effect/platform-node": "4.0.0-rc.117",
-    "@effect/sql-pg": "4.0.0-rc.117",
+    "@effect/platform-node": "4.2.0",
+    "@effect/sql-pg": "4.2.0",
     "@weekboard/domain": "workspace:*",
-    "effect": "4.0.0-rc.117",
+    "effect": "4.2.0",
     "jose": "latest"
   },
   "devDependencies": {

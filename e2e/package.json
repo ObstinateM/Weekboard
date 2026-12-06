@@ -8,8 +8,8 @@
     "typecheck": "tsc -p ."
   },
   "devDependencies": {
-    "@effect/sql-pg": "4.0.0-rc.117",
+    "@effect/sql-pg": "4.2.0",
     "@playwright/test": "latest",
-    "effect": "4.0.0-rc.117"
+    "effect": "4.2.0"
   }
 }

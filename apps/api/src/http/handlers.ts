@@ -1,5 +1,5 @@
 import { Effect, Layer, Option } from "effect"
-import { HttpApiBuilder } from "effect/unstable/httpapi"
+import { HttpApiBuilder } from "effect/http-api"
 import { Archive, AuthOptions, CurrentUser, isClosed, matchesFilter, NotFound, PublicNote, SharedBoard, type SavedView, WeekboardApi } from "@weekboard/domain"
 import { AppConfig } from "../config"
 import { ApiTokens } from "../repo/ApiTokens"

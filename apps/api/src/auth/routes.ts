@@ -1,5 +1,5 @@
 import { Duration, Effect, Layer, Option, Schema } from "effect"
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http"
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { SESSION_COOKIE } from "@weekboard/domain"
 import { AppConfig } from "../config"
 import { Users } from "../repo/Users"
