@@ -9,6 +9,7 @@ import {
   CommandList,
   CommandSeparator
 } from "@/components/ui/command"
+import { useNewNote } from "@/hooks/useNewNote"
 import { logout } from "@/lib/api"
 import { useMe, useNotes, useSettings, useTasks, useViews } from "@/lib/queries"
 import { type AreaFilter, useUi } from "@/lib/store"
@@ -39,6 +40,8 @@ export function CommandPalette({ onNewNote }: { onNewNote: () => void }) {
   const { data: views = [] } = useViews()
   const { data: me } = useMe()
   const settings = useSettings()
+  const setDaily = useUi((s) => s.setDaily)
+  const newRetro = useNewNote("retro")
 
   const run = (fn: () => void) => {
     setOverlay(null)
@@ -74,6 +77,13 @@ export function CommandPalette({ onNewNote }: { onNewNote: () => void }) {
           <CommandItem onSelect={() => run(onNewNote)}>
             New meeting note <Keys always combo="n" className="ml-auto" />
           </CommandItem>
+          <CommandItem onSelect={() => run(() => setDaily(true))}>
+            Daily <Keys always combo="D" className="ml-auto" />
+          </CommandItem>
+          <CommandItem onSelect={() => run(() => setOverlay("retro-point"))}>
+            Note for the retro <Keys always combo="R" className="ml-auto" />
+          </CommandItem>
+          <CommandItem onSelect={() => run(newRetro)}>New retro</CommandItem>
           <CommandItem onSelect={() => run(() => setScreenShare(!screenShare))}>
             Screen sharing: turn {screenShare ? "off" : "on"} <Keys always combo="P" className="ml-auto" />
           </CommandItem>

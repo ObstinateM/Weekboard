@@ -21,7 +21,7 @@ export function AreaDot({ area, className }: { area: Area; className?: string })
   )
 }
 
-/** A segmented control for an area; `locked` keeps it on its value (screen sharing). */
+/** A segmented control for an area; `locked` keeps it on its value (screen sharing, a retro), saying why. */
 export function AreaToggle<T extends AreaFilter>({
   value,
   options,
@@ -34,7 +34,7 @@ export function AreaToggle<T extends AreaFilter>({
   value: T
   options: ReadonlyArray<T>
   onChange: (v: T) => void
-  locked?: boolean
+  locked?: boolean | string
   label: string
   size?: "sm" | "md"
   /** Dots only on narrow screens (the label stays for screen readers). */
@@ -50,7 +50,7 @@ export function AreaToggle<T extends AreaFilter>({
             type="button"
             role="radio"
             aria-checked={active}
-            disabled={locked && !active}
+            disabled={!!locked && !active}
             onClick={() => onChange(o)}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-sm transition-colors",
@@ -61,7 +61,7 @@ export function AreaToggle<T extends AreaFilter>({
           >
             {o !== "all" && <AreaDot area={o} />}
             <span className={cn(compact && o !== "all" && "sr-only sm:not-sr-only")}>{FILTER_LABEL[o]}</span>
-            {locked && active && <Lock className="size-3" aria-label="locked while screen sharing" />}
+            {locked && active && <Lock className="size-3" aria-label={typeof locked === "string" ? locked : "locked while screen sharing"} />}
           </button>
         )
       })}

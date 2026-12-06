@@ -13,6 +13,8 @@ A to-do list in a document fails at the same places every week: you copy yesterd
 - **Work and personal, apart.** Every task and note is work or personal. Show one, the other or both, and turn on screen sharing before a call: only work shows, everywhere, until you turn it off.
 - **Descriptions that read well.** A task's description is markdown, with `- [ ]` steps you tick off and a counter on the card.
 - **Meeting notes produce tasks.** In a note, a line starting with `!` is a decision and a line starting with `>` becomes a task, linked back to the meeting. Edit the line and the task follows.
+- **Your daily, written for you.** `D` opens your stand-up full screen, work only: what you finished since your last working day, what is in progress or planned today, and what is blocked or waiting, on whom and for how long. Copy it as text to paste in a chat.
+- **Retros that remember the sprint.** Press `R` anywhere to note a point for the next retro. A retro note shows you, and only you, the previous retro's actions and where they stand, your points (add one to the note in a click), what was blocked or waiting and for how long, what slipped twice or was dropped, and how much got done.
 - **A board you can group any way.** By project, person, status or day, with dependency arrows, a "blockers only" filter, saved views and a full-screen present mode for stand-ups.
 - **Built for the keyboard, fine without it.** `h j k l` move between cards by their position on screen, one key sets a status or moves a day, and a command palette covers the rest. Everything also works with the mouse, including drag and drop. Key hints stay hidden unless you turn them on in the account menu.
 - **Shareable.** Share a note or a saved view with another account by email, or publish a read-only link that needs no account.
@@ -78,7 +80,7 @@ docker compose exec postgres pg_dump -U weekboard weekboard > weekboard.sql
 Create a personal access token from the account menu (**api tokens**), or `:api tokens` in the command palette. The secret, `wbt_…`, is shown once. A token acts as you, with two uses:
 
 - **The HTTP API**, with `Authorization: Bearer wbt_…`: the endpoints the web app calls, under `/api`. Tokens cannot create or revoke tokens; that takes a signed-in browser.
-- **An MCP server** at `<PUBLIC_URL>/mcp` (Streamable HTTP), with the same header. An agent can list, plan, move, finish, archive and restore tasks, read and write meeting notes, review a period, and read saved boards. Read tools are marked read-only.
+- **An MCP server** at `<PUBLIC_URL>/mcp` (Streamable HTTP), with the same header. An agent can list, plan, move, finish, archive and restore tasks, read and write meeting notes and retros, give your daily (`get_daily`), prepare a retro (`get_retro`) and note a point for it (`add_retro_point`), review a period, and read saved boards. Read tools are marked read-only.
 
 ```yaml
 # for instance, in Hermes Agent's config.yaml
@@ -106,6 +108,8 @@ A token keeps working until you revoke it in the same dialog; the list shows whe
 | `⌫` | archive (undo in the toast) |
 | `c` · `C` | new task · new task on the selected task's day |
 | `n` | new meeting note |
+| `D` | your daily, full screen (`esc` to leave) |
+| `R` | note a point for the next retro |
 | `/` | filter: `#tag`, `@person`, `!status`, `~work`, or words |
 | `a` | show all · work · personal |
 | `P` | screen sharing: only work, locked until you turn it off |

@@ -12,6 +12,7 @@ import {
   type Note,
   type NoteCreate,
   type NoteUpdate,
+  type RetroPoint,
   relativeDay,
   type SavedView,
   type SharedBoard,
@@ -37,7 +38,13 @@ export const keys = {
   history: (from: string, to: string) => ["history", from, to] as const,
   histories: ["history"] as const,
   taskEvents: (id: string) => ["task-events", id] as const,
-  tokens: ["api-tokens"] as const
+  tokens: ["api-tokens"] as const,
+  // The daily and the retro prep are computed on the server from tasks, notes and points: any change to those
+  // invalidates the whole group.
+  rituals: ["rituals"] as const,
+  daily: (today: string) => ["rituals", "daily", today] as const,
+  retro: (note: string, today: string) => ["rituals", "retro", note, today] as const,
+  points: ["rituals", "points"] as const
 }
 
 export const useMe = () => useQuery({ queryKey: keys.me, queryFn: () => api((c) => c.me.get()), retry: false, staleTime: 60_000 })
@@ -60,6 +67,9 @@ const SELECT_BOARD = { all: undefined, work: boardIn("work"), personal: boardIn(
 
 export const useTasks = () => useQuery({ queryKey: keys.tasks, queryFn: () => api((c) => c.tasks.list()), select: SELECT_TASKS[useShownArea()] })
 export const useNotes = () => useQuery({ queryKey: keys.notes, queryFn: () => api((c) => c.notes.list()), select: SELECT_NOTES[useShownArea()] })
+// Unfiltered: the daily and the retro are always work, whatever area the app shows.
+export const useAllTasks = () => useQuery({ queryKey: keys.tasks, queryFn: () => api((c) => c.tasks.list()) })
+export const useAllNotes = () => useQuery({ queryKey: keys.notes, queryFn: () => api((c) => c.notes.list()) })
 export const useViews = () => useQuery({ queryKey: keys.views, queryFn: () => api((c) => c.views.list()) })
 export const useNoteTasks = (id: string | null, enabled: boolean) =>
   useQuery({
@@ -76,6 +86,47 @@ export const useHistory = (from: string, to: string) =>
     placeholderData: (prev) => prev,
     select: SELECT_HISTORY[useShownArea()]
   })
+
+// Not filtered by area: the daily and the retro are always work, whatever the app shows.
+export const useDaily = (enabled: boolean) => {
+  const today = useToday()
+  return useQuery({ queryKey: keys.daily(today), queryFn: () => api((c) => c.rituals.daily({ query: { today } })), enabled })
+}
+
+export const useRetroPrep = (note: string, enabled: boolean) => {
+  const today = useToday()
+  return useQuery({
+    queryKey: keys.retro(note, today),
+    queryFn: () => api((c) => c.rituals.retro({ query: { today, note } })),
+    enabled,
+    retry: false
+  })
+}
+
+export const useRetroPoints = (enabled = true) => useQuery({ queryKey: keys.points, queryFn: () => api((c) => c.rituals.points()), enabled })
+
+export const useRetroPointActions = () => {
+  const qc = useQueryClient()
+  const today = useToday()
+  return {
+    add: useMutation({
+      mutationFn: (text: string) => api((c) => c.rituals.addPoint({ payload: { text, day: today } })),
+      onSuccess: (p) => {
+        qc.setQueryData<ReadonlyArray<RetroPoint>>(keys.points, (list) => [...(list ?? []), p])
+        void qc.invalidateQueries({ queryKey: keys.rituals })
+      },
+      onError: errorToast
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) => api((c) => c.rituals.removePoint({ params: { id } })),
+      onSuccess: (_r, id) => {
+        qc.setQueryData<ReadonlyArray<RetroPoint>>(keys.points, (list) => list?.filter((p) => p.id !== id))
+        void qc.invalidateQueries({ queryKey: keys.rituals })
+      },
+      onError: errorToast
+    })
+  }
+}
 
 export const useTaskEvents = (id: string) => useQuery({ queryKey: keys.taskEvents(id), queryFn: () => api((c) => c.tasks.events({ params: { id } })) })
 
@@ -168,6 +219,7 @@ export const useTaskActions = () => {
       void qc.invalidateQueries({ queryKey: ["note-tasks"] })
       void qc.invalidateQueries({ queryKey: keys.histories })
       void qc.invalidateQueries({ queryKey: ["task-events"] })
+      void qc.invalidateQueries({ queryKey: keys.rituals })
     }
   })
 
@@ -176,6 +228,7 @@ export const useTaskActions = () => {
     onSuccess: (task) => {
       qc.setQueryData<ReadonlyArray<Task>>(keys.tasks, (list) => [...(list ?? []), task])
       void qc.invalidateQueries({ queryKey: keys.histories })
+      void qc.invalidateQueries({ queryKey: keys.rituals })
     },
     onError: errorToast
   })
@@ -186,6 +239,7 @@ export const useTaskActions = () => {
       void qc.invalidateQueries({ queryKey: keys.tasks })
       void qc.invalidateQueries({ queryKey: keys.archive })
       void qc.invalidateQueries({ queryKey: keys.histories })
+      void qc.invalidateQueries({ queryKey: keys.rituals })
     },
     onError: errorToast
   })
@@ -207,6 +261,7 @@ export const useTaskActions = () => {
       void qc.invalidateQueries({ queryKey: keys.tasks })
       void qc.invalidateQueries({ queryKey: keys.archive })
       void qc.invalidateQueries({ queryKey: keys.histories })
+      void qc.invalidateQueries({ queryKey: keys.rituals })
     }
   })
 
@@ -330,6 +385,7 @@ export const useRollover = () => {
       if (r.rolled > 0) {
         void qc.invalidateQueries({ queryKey: keys.tasks })
         void qc.invalidateQueries({ queryKey: keys.histories })
+        void qc.invalidateQueries({ queryKey: keys.rituals })
         toast(`Carried ${r.rolled} unfinished task${r.rolled > 1 ? "s" : ""} into today`)
       }
     }
@@ -373,6 +429,7 @@ export const useNoteActions = () => {
   const refreshTasks = () => {
     void qc.invalidateQueries({ queryKey: keys.tasks })
     void qc.invalidateQueries({ queryKey: ["note-tasks"] })
+    void qc.invalidateQueries({ queryKey: keys.rituals })
   }
   return {
     create: useMutation({
@@ -387,7 +444,7 @@ export const useNoteActions = () => {
       mutationFn: ({ id, patch }: { id: string; patch: NoteUpdate }) => api((c) => c.notes.update({ params: { id }, payload: patch })),
       onSuccess: (n, v) => {
         setNote(n)
-        if (v.patch.text !== undefined || v.patch.date !== undefined || v.patch.area !== undefined) refreshTasks()
+        if (v.patch.text !== undefined || v.patch.date !== undefined || v.patch.area !== undefined || v.patch.kind !== undefined) refreshTasks()
       },
       onError: errorToast
     }),

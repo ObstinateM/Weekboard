@@ -49,7 +49,9 @@ import { ApiTokensDialog } from "./ApiTokensDialog"
 import { AreaDot, AreaFilterSwitch, ScreenShareBanner, ScreenShareButton } from "./Area"
 import { CaptureDialog } from "./CaptureDialog"
 import { CommandPalette } from "./CommandPalette"
+import { DailyMode } from "./DailyMode"
 import { HelpDialog } from "./HelpDialog"
+import { RetroPointDialog } from "./RetroPointDialog"
 import { TaskSheet } from "./TaskSheet"
 import { toggleTheme } from "./theme"
 import { cn } from "@/lib/utils"
@@ -299,6 +301,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <CommandPalette onNewNote={newNote} />
       <HelpDialog />
       <ApiTokensDialog />
+      <RetroPointDialog />
+      <DailyMode />
     </SidebarProvider>
   )
 }

@@ -39,7 +39,9 @@ const SECTIONS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, 
     [
       ["New task", ["c"]],
       ["New task on the selected day", ["C"]],
-      ["New meeting note", ["n"]]
+      ["New meeting note", ["n"]],
+      ["Daily, full screen", ["D"]],
+      ["Note for the retro", ["R"]]
     ]
   ],
   [

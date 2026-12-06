@@ -33,6 +33,10 @@ export function useKeyboard({ onNewNote }: { onNewNote: () => void }) {
           return
         }
         if (ui.overlay || ui.openTask || menuOpen()) return
+        if (ui.daily) {
+          ui.setDaily(false)
+          return
+        }
         if (ui.present) {
           ui.setPresent(false)
           return
@@ -50,6 +54,8 @@ export function useKeyboard({ onNewNote }: { onNewNote: () => void }) {
       if (ui.overlay || menuOpen()) return
 
       const key = e.key
+      // The daily is read-only: the view underneath keeps its keys until it closes.
+      if (ui.daily && !["D", "R", ":", "?"].includes(key)) return
       const sel = ui.selected
       const go = (dir: "up" | "down" | "left" | "right") => {
         const next = move(sel, dir)
@@ -189,6 +195,12 @@ export function useKeyboard({ onNewNote }: { onNewNote: () => void }) {
         }
         case "P":
           ui.setScreenShare(!ui.screenShare)
+          break
+        case "D":
+          ui.setDaily(!ui.daily)
+          break
+        case "R":
+          ui.setOverlay("retro-point")
           break
         case "C": {
           const t = sel ? actions.find(sel) : undefined

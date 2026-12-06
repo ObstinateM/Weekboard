@@ -1,7 +1,7 @@
 import { Archive as ArchiveIcon, CalendarDays, Plus, Share2, Users } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation, useParams, useSearch } from "wouter"
-import { fromDayKey, type Note, parseNote, relativeDay, shortDay, type Task, toDayKey } from "@weekboard/domain"
+import { fromDayKey, type Note, type NoteKind, parseNote, relativeDay, shortDay, type Task, toDayKey } from "@weekboard/domain"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
@@ -14,6 +14,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { NoteText, Tokens } from "@/components/app/NoteText"
 import { AreaDot, AreaToggle, AREA_CHOICES } from "@/components/app/Area"
+import { KindToggle, RetroBadge, RetroPrep } from "@/components/app/RetroPrep"
 import { ShareDialog } from "@/components/app/ShareDialog"
 import { StatusGlyph } from "@/components/app/status"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -59,7 +60,8 @@ export function NotesView() {
       >
         <span className="flex items-center gap-1.5 truncate font-bold">
           {showArea && <AreaDot area={n.area} />}
-          {n.title || "Untitled"}
+          <span className="truncate">{n.title || "Untitled"}</span>
+          <RetroBadge note={n} />
         </span>
         <span className="truncate text-[0.8rem] text-muted-foreground">
           {relativeDay(n.date, today)} · {n.time}
@@ -159,6 +161,21 @@ function NoteEditor({ note }: { note: Note }) {
   const shared = useNoteTasks(note.id, !note.canEdit)
   const linked: ReadonlyArray<Task> = note.canEdit ? (own.data ?? []).filter((t) => t.sourceNoteId === note.id) : (shared.data ?? [])
   const parsed = parseNote(text, note.date)
+  const retro = note.kind === "retro"
+  const shown = useUi((s) => s.area)
+  const setArea = useUi((s) => s.setArea)
+  const setKind = (kind: NoteKind) =>
+    actions.update.mutate(
+      { id: note.id, patch: { kind } },
+      // A retro moves to work: keep it in sight when the app shows only personal.
+      { onSuccess: () => kind === "retro" && shown === "personal" && setArea("work") }
+    )
+  // Points go in as the note's last line, saved with the rest of the text.
+  const append = (line: string) => {
+    const next = text === "" || text.endsWith("\n") ? `${text}${line}` : `${text}\n${line}`
+    setText(next)
+    queue({ text: next })
+  }
 
   const header = (
     <div className="flex flex-col gap-2 border-b border-border px-4 py-3 sm:px-6">
@@ -177,7 +194,7 @@ function NoteEditor({ note }: { note: Note }) {
               textRef.current?.focus()
             }
           }}
-          placeholder="Meeting title"
+          placeholder={retro ? "Retro title" : "Meeting title"}
           className="h-auto border-none bg-transparent px-0 !text-[1.6rem] leading-tight font-bold shadow-none focus-visible:ring-0 dark:bg-transparent"
           aria-label="title"
         />
@@ -216,7 +233,22 @@ function NoteEditor({ note }: { note: Note }) {
               className="h-6 w-24 border-none bg-transparent px-1 shadow-none dark:bg-transparent"
               aria-label="time"
             />
-            <AreaToggle label="area" size="sm" value={note.area} options={AREA_CHOICES} onChange={(area) => actions.update.mutate({ id: note.id, patch: { area } })} />
+            <KindToggle value={note.kind} onChange={setKind} />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span>
+                  <AreaToggle
+                    label="area"
+                    size="sm"
+                    value={note.area}
+                    options={AREA_CHOICES}
+                    locked={retro && "a retro is always work"}
+                    onChange={(area) => actions.update.mutate({ id: note.id, patch: { area } })}
+                  />
+                </span>
+              </TooltipTrigger>
+              {retro && <TooltipContent>A retro is always work</TooltipContent>}
+            </Tooltip>
           </>
         ) : (
           <span className="text-muted-foreground">
@@ -292,6 +324,7 @@ function NoteEditor({ note }: { note: Note }) {
   const preview = (
     <ScrollArea className="h-full bg-card/30">
       <div className="flex flex-col gap-5 p-4">
+        {note.canEdit && retro && <RetroPrep note={note} text={text} onAppend={append} />}
         <section>
           <h3 className="label rule mb-2">Decisions · {parsed.decisions.length}</h3>
           {parsed.decisions.length > 0 ? (
@@ -332,12 +365,13 @@ function NoteEditor({ note }: { note: Note }) {
             <div className="max-h-[45%] border-t border-border">{preview}</div>
           </div>
         ) : (
-          <ResizablePanelGroup orientation="horizontal">
-            <ResizablePanel defaultSize="64" minSize="35">
+          // The prep needs room: a retro opens with a wider side column.
+          <ResizablePanelGroup key={note.kind} orientation="horizontal">
+            <ResizablePanel defaultSize={retro ? "56" : "64"} minSize="35">
               {editor}
             </ResizablePanel>
             <ResizableHandle withHandle />
-            <ResizablePanel defaultSize="36" minSize="22">
+            <ResizablePanel defaultSize={retro ? "44" : "36"} minSize="22">
               {preview}
             </ResizablePanel>
           </ResizablePanelGroup>

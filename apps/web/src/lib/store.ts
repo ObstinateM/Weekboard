@@ -3,7 +3,7 @@ import type { Area, GroupBy } from "@weekboard/domain"
 
 export type AreaFilter = "all" | Area
 
-export type Overlay = null | "capture" | "palette" | "help" | "share-note" | "share-view" | "save-view" | "api-tokens"
+export type Overlay = null | "capture" | "palette" | "help" | "share-note" | "share-view" | "save-view" | "api-tokens" | "retro-point"
 
 interface UiState {
   selected: string | null
@@ -14,6 +14,8 @@ interface UiState {
   hideDone: boolean
   blockersOnly: boolean
   present: boolean
+  /** The daily: full screen and read-only, over whatever view is open. */
+  daily: boolean
   activeViewId: string | null
   captureSeed: string
   flash: string | null
@@ -30,6 +32,7 @@ interface UiState {
   setFilter: (f: string) => void
   setBoard: (p: Partial<Pick<UiState, "groupBy" | "hideDone" | "blockersOnly" | "activeViewId" | "filter">>) => void
   setPresent: (p: boolean) => void
+  setDaily: (on: boolean) => void
   capture: (seed?: string) => void
   setFlash: (id: string | null) => void
   setVim: (vim: boolean) => void
@@ -82,6 +85,7 @@ export const useUi = create<UiState>((set, get) => ({
   hideDone: saved.hideDone ?? true,
   blockersOnly: false,
   present: false,
+  daily: false,
   activeViewId: null,
   captureSeed: "",
   flash: null,
@@ -98,6 +102,7 @@ export const useUi = create<UiState>((set, get) => ({
     persist({ groupBy: get().groupBy, hideDone: get().hideDone, vim: get().vim, keyHints: get().keyHints })
   },
   setPresent: (present) => set({ present }),
+  setDaily: (daily) => set({ daily }),
   capture: (seed = "") => set({ overlay: "capture", captureSeed: seed }),
   setFlash: (flash) => set({ flash }),
   setVim: (vim) => {
