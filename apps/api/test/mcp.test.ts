@@ -78,11 +78,14 @@ describe("mcp", () => {
     const { tools } = await c.request("tools/list")
     const names = tools.map((t: any) => t.name).sort()
     expect(names).toEqual([
+      "add_retro_point",
       "archive_task",
       "create_note",
       "create_task",
       "get_board",
+      "get_daily",
       "get_note",
+      "get_retro",
       "get_task",
       "list_notes",
       "list_tasks",
@@ -163,5 +166,25 @@ describe("mcp", () => {
     const note = (await a.call("create_note", { title: "Family", area: "personal", text: "> plan the holidays" })).value
     expect(note.area).toBe("personal")
     expect((await a.call("get_note", { id: note.id })).value.tasks[0].area).toBe("personal")
+  })
+
+  it("gives the daily and the retro, and notes points for it", async () => {
+    const a = await Mcp.connect(aliceToken)
+    const today = (await a.call("list_tasks")).value.today
+    await a.call("create_task", { title: "Wait for the printer", status: "waiting", day: today, people: ["@printer"] })
+    const daily = (await a.call("get_daily")).value
+    expect(daily.today).toBe(today)
+    expect(daily.stuck.map((s: any) => [s.task.title, s.since])).toContainEqual(["Wait for the printer", today])
+    expect(daily.text).toContain("- Wait for the printer: waiting on @printer, since today")
+
+    const point = await a.call("add_retro_point", { text: "The printer always answers late" })
+    expect(point.value).toMatchObject({ text: "The printer always answers late", day: today })
+    const retro = (await a.call("create_note", { title: "Sprint retro", kind: "retro", area: "personal" })).value
+    expect(retro).toMatchObject({ kind: "retro", area: "work" })
+    const prep = (await a.call("get_retro")).value
+    expect(prep.note).toMatchObject({ id: retro.id })
+    expect(prep.points.map((p: any) => p.text)).toContain("The printer always answers late")
+    expect(prep.stuck.map((s: any) => s.task.title)).toContain("Wait for the printer")
+    expect((await a.call("get_retro", { note: "00000000-0000-0000-0000-000000000000" })).isError).toBe(true)
   })
 })

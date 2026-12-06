@@ -4,6 +4,7 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import {
   Area,
   CurrentUser,
+  dailyText,
   DayKey,
   Forbidden,
   GROUP_BYS,
@@ -11,7 +12,10 @@ import {
   isClosed,
   matchesFilter,
   type Note,
+  NoteKind,
   NotFound,
+  RetroNoteRef,
+  RetroPoint,
   type SavedView,
   type Task,
   TaskEvent,
@@ -22,6 +26,8 @@ import { AppConfig } from "../config"
 import { boardFor } from "../http/handlers"
 import { ApiTokens } from "../repo/ApiTokens"
 import { Notes } from "../repo/Notes"
+import { RetroPoints } from "../repo/RetroPoints"
+import { Rituals } from "../repo/Rituals"
 import { Tasks } from "../repo/Tasks"
 import { Views } from "../repo/Views"
 
@@ -31,6 +37,8 @@ const INSTRUCTIONS = `Weekboard is the user's weekly planner. Tasks have a day (
 Statuses: todo, doing, blocked, waiting, done, dropped. Tags are written #tag and people @name, both lowercase.
 Every task and note is either personal or work (its area); new ones take the user's default area unless you pass one.
 Meeting notes turn their lines into work: a line starting with "> " becomes a task linked to the note, a line starting with "! " is a decision.
+A note is a meeting or a retro (its kind). A retro closes a sprint, is always work, and covers the days since the previous retro.
+During a sprint the user notes retro points, private lines for their next retro. get_daily gives their stand-up update.
 Deleting archives: archive_task can be undone with restore_task. Change the user's planner only when they asked for it.`
 
 const Day = DayKey.annotate({ description: "A day as YYYY-MM-DD" })
@@ -72,6 +80,7 @@ const NoteSummary = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
   area: Area,
+  kind: NoteKind.annotate({ description: "meeting, or retro for the retro that closes a sprint" }),
   date: DayKey,
   time: Schema.String,
   tags: Tags,
@@ -86,6 +95,7 @@ const toNoteSummary = (n: Note): typeof NoteSummary.Type => ({
   id: n.id,
   title: n.title,
   area: n.area,
+  kind: n.kind,
   date: n.date,
   time: n.time,
   tags: n.tags,
@@ -135,7 +145,8 @@ const ListTasks = Tool.make("list_tasks", {
 }).annotate(Tool.Readonly, true).annotate(Tool.Destructive, false)
 
 const GetTask = Tool.make("get_task", {
-  description: "One task with its history: when it was done, dropped, reopened, or carried over to another day.",
+  description:
+    "One task with its history: when it was done, dropped, reopened, carried over to another day, or became blocked or waiting and freed again (blocked, waiting and freed are recorded since version 2.1).",
   parameters: Schema.Struct({ id: TaskId }),
   success: Schema.Struct({ task: TaskOut, events: Schema.Array(TaskEvent) }),
   failure: NotFound
@@ -221,6 +232,7 @@ const CreateNote = Tool.make("create_note", {
   parameters: Schema.Struct({
     title: Schema.optional(Schema.String),
     area: Schema.optional(AreaIn).annotate({ description: "personal or work. Default: the user's default area" }),
+    kind: Schema.optional(NoteKind).annotate({ description: "meeting (default) or retro. A retro is always work" }),
     date: Schema.optional(Day).annotate({ description: "Default today" }),
     time: Schema.optional(Schema.String).annotate({ description: "Like 14:30. Default none" }),
     text: Schema.optional(Schema.String)
@@ -235,13 +247,66 @@ const UpdateNote = Tool.make("update_note", {
     id: NoteId,
     title: Schema.optional(Schema.String),
     area: Schema.optional(AreaIn).annotate({ description: "Moves the note and the tasks of its \"> \" lines" }),
+    kind: Schema.optional(NoteKind).annotate({ description: "meeting or retro. Turning a note into a retro moves it to work" }),
     date: Schema.optional(Day),
     time: Schema.optional(Schema.String),
     text: Schema.optional(Schema.String)
   }),
   success: NoteOut,
-  failure: Schema.Union([NotFound, Forbidden])
+  failure: Schema.Union([NotFound, Forbidden, Invalid])
 }).annotate(Tool.Destructive, false)
+
+const GetDaily = Tool.make("get_daily", {
+  description:
+    "The user's stand-up update, work only: what they finished since their last working day (and this morning), what is in progress or planned for today, and what is blocked or waiting, on whom and since when. text is the same update as plain text, ready to paste in a chat.",
+  parameters: Tool.EmptyParams,
+  success: Schema.Struct({
+    today: DayKey,
+    since: Schema.NullOr(DayKey).annotate({ description: "The last day before today with finished work" }),
+    text: Schema.String,
+    done: Schema.Array(TaskOut),
+    planned: Schema.Array(TaskOut),
+    stuck: Schema.Array(Schema.Struct({
+      task: TaskOut,
+      since: Schema.NullOr(DayKey).annotate({ description: "When it became blocked or waiting; null when that is not known" })
+    }))
+  })
+}).annotate(Tool.Readonly, true).annotate(Tool.Destructive, false)
+
+const AddRetroPoint = Tool.make("add_retro_point", {
+  description:
+    "Note a point for the user's next retro: something that helped or got in the way during the sprint, in one line. It stays private until the user adds it to the retro note. Only when the user asked for it.",
+  parameters: Schema.Struct({
+    text: Schema.NonEmptyString,
+    day: Schema.optional(Day).annotate({ description: "The day it happened. Default today" })
+  }),
+  success: RetroPoint,
+  failure: Invalid
+}).annotate(Tool.Destructive, false)
+
+const GetRetro = Tool.make("get_retro", {
+  description:
+    "Material for a retro, work only, over its period (from the day after the previous retro to the retro's date): the previous retro's actions and where they stand, the points the user noted, what was blocked or waiting and for how many days, what slipped to a later day twice or more, what was dropped, and how many tasks were done.",
+  parameters: Schema.Struct({
+    note: Schema.optional(NoteId).annotate({ description: "A retro note's id. Default: the next retro note from today on, or the sprint in progress" })
+  }),
+  success: Schema.Struct({
+    from: DayKey,
+    to: DayKey,
+    note: Schema.NullOr(RetroNoteRef).annotate({ description: "The retro note prepared; null for the sprint in progress with no retro planned" }),
+    previous: Schema.NullOr(RetroNoteRef),
+    previousActions: Schema.Array(TaskOut),
+    points: Schema.Array(RetroPoint),
+    stuck: Schema.Array(Schema.Struct({
+      task: TaskOut,
+      days: Schema.NullOr(Schema.Int).annotate({ description: "Days blocked or waiting in the period; null when it started before this was recorded" })
+    })),
+    slipped: Schema.Array(Schema.Struct({ task: TaskOut, times: Schema.Int })),
+    dropped: Schema.Array(TaskOut),
+    done: Schema.Int
+  }),
+  failure: Schema.Union([NotFound, Forbidden, Invalid])
+}).annotate(Tool.Readonly, true).annotate(Tool.Destructive, false)
 
 const ListViews = Tool.make("list_views", {
   description: "The user's saved board views, and the ones shared with them.",
@@ -268,6 +333,9 @@ export const WeekboardTools = Toolkit.make(
   GetNote,
   CreateNote,
   UpdateNote,
+  GetDaily,
+  AddRetroPoint,
+  GetRetro,
   ListViews,
   GetBoard
 )
@@ -287,6 +355,8 @@ const WeekboardToolsLive = WeekboardTools.toLayer(
     const tasks = yield* Tasks
     const notes = yield* Notes
     const views = yield* Views
+    const rituals = yield* Rituals
+    const points = yield* RetroPoints
     const config = yield* AppConfig
     const today = Effect.map(DateTime.now, (now) => DateTime.formatIsoDate(DateTime.setZone(now, config.timeZone)))
 
@@ -352,12 +422,45 @@ const WeekboardToolsLive = WeekboardTools.toLayer(
       }),
       create_note: Effect.fn("mcp.create_note")(function*(p) {
         const user = yield* caller
-        const note = yield* notes.create(user, { title: p.title, area: p.area, date: p.date ?? (yield* today), time: p.time ?? "", text: p.text })
+        const note = yield* notes.create(user, { title: p.title, area: p.area, kind: p.kind, date: p.date ?? (yield* today), time: p.time ?? "", text: p.text })
         return toNoteOut(note)
       }),
       update_note: Effect.fn("mcp.update_note")(function*({ id, ...patch }) {
         const user = yield* caller
         return toNoteOut(yield* notes.update(user, id, patch))
+      }),
+      get_daily: Effect.fn("mcp.get_daily")(function*() {
+        const user = yield* caller
+        const all = yield* tasks.list(user.id)
+        const d = yield* rituals.daily(user.id, yield* today)
+        return {
+          today: d.day,
+          since: d.since,
+          text: dailyText(d, (id) => all.find((t) => t.id === id)?.title),
+          done: d.done.map(toTaskOut),
+          planned: d.planned.map(toTaskOut),
+          stuck: d.stuck.map((s) => ({ task: toTaskOut(s.task), since: s.since }))
+        }
+      }),
+      add_retro_point: Effect.fn("mcp.add_retro_point")(function*(p) {
+        const user = yield* caller
+        return yield* points.create(user.id, { text: p.text, day: p.day ?? (yield* today) })
+      }),
+      get_retro: Effect.fn("mcp.get_retro")(function*(p) {
+        const user = yield* caller
+        const prep = yield* rituals.retro(user, yield* today, p.note)
+        return {
+          from: prep.from,
+          to: prep.to,
+          note: prep.note,
+          previous: prep.previous,
+          previousActions: prep.previousActions.map(toTaskOut),
+          points: prep.points,
+          stuck: prep.stuck.map((s) => ({ task: toTaskOut(s.task), days: s.days })),
+          slipped: prep.slipped.map((s) => ({ task: toTaskOut(s.task), times: s.times })),
+          dropped: prep.dropped.map(toTaskOut),
+          done: prep.done
+        }
       }),
       list_views: Effect.fn("mcp.list_views")(function*(p) {
         const user = yield* caller

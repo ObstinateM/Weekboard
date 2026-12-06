@@ -373,9 +373,20 @@ const EVENT_TEXT: Record<TaskEvent["kind"], (e: TaskEvent) => string> = {
   done: (e) => (e.toDay ? `Done, finished on ${shortDay(e.toDay)}` : "Done"),
   dropped: () => "Dropped",
   reopened: () => "Reopened",
-  slipped: (e) => `Left open on ${shortDay(e.fromDay!)}, moved to ${e.toDay ? shortDay(e.toDay) : "the inbox"}`
+  slipped: (e) => `Left open on ${shortDay(e.fromDay!)}, moved to ${e.toDay ? shortDay(e.toDay) : "the inbox"}`,
+  blocked: () => "Blocked",
+  waiting: () => "Waiting on someone",
+  freed: () => "No longer blocked or waiting"
 }
-const EVENT_TONE: Record<TaskEvent["kind"], string> = { done: "text-st-done", dropped: "text-st-dropped", reopened: "", slipped: "text-st-waiting" }
+const EVENT_TONE: Record<TaskEvent["kind"], string> = {
+  done: "text-st-done",
+  dropped: "text-st-dropped",
+  reopened: "",
+  slipped: "text-st-waiting",
+  blocked: "text-st-blocked",
+  waiting: "text-st-waiting",
+  freed: ""
+}
 
 function Activity({ task }: { task: Task }) {
   const { data: events = [] } = useTaskEvents(task.id)

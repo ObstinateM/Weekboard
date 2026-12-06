@@ -4,6 +4,8 @@ import { Archive, AuthOptions, CurrentUser, isClosed, matchesFilter, NotFound, P
 import { AppConfig } from "../config"
 import { ApiTokens } from "../repo/ApiTokens"
 import { Notes } from "../repo/Notes"
+import { RetroPoints } from "../repo/RetroPoints"
+import { Rituals } from "../repo/Rituals"
 import { Tasks } from "../repo/Tasks"
 import { Users } from "../repo/Users"
 import { Views } from "../repo/Views"
@@ -62,6 +64,21 @@ export const NotesHandlers = HttpApiBuilder.group(
       .handle("share", ({ params, payload }) => CurrentUser.pipe(Effect.flatMap((u) => notes.share(u, params.id, payload.email))))
       .handle("unshare", ({ params, payload }) => CurrentUser.pipe(Effect.flatMap((u) => notes.unshare(u, params.id, payload.email))))
       .handle("publicLink", ({ params, payload }) => CurrentUser.pipe(Effect.flatMap((u) => notes.setPublic(u, params.id, payload.enabled))))
+  })
+)
+
+export const RitualsHandlers = HttpApiBuilder.group(
+  WeekboardApi,
+  "rituals",
+  Effect.fn(function*(handlers) {
+    const rituals = yield* Rituals
+    const points = yield* RetroPoints
+    return handlers
+      .handle("daily", ({ query }) => CurrentUser.pipe(Effect.flatMap((u) => rituals.daily(u.id, query.today))))
+      .handle("retro", ({ query }) => CurrentUser.pipe(Effect.flatMap((u) => rituals.retro(u, query.today, query.note))))
+      .handle("points", () => CurrentUser.pipe(Effect.flatMap((u) => points.list(u.id))))
+      .handle("addPoint", ({ payload }) => CurrentUser.pipe(Effect.flatMap((u) => points.create(u.id, payload))))
+      .handle("removePoint", ({ params }) => CurrentUser.pipe(Effect.flatMap((u) => points.remove(u.id, params.id))))
   })
 )
 
@@ -170,5 +187,5 @@ export const PublicHandlers = HttpApiBuilder.group(
   })
 )
 
-export const ApiHandlers = Layer.mergeAll(MeHandlers, TasksHandlers, NotesHandlers, ViewsHandlers, ArchiveHandlers, TokensHandlers, PublicHandlers)
+export const ApiHandlers = Layer.mergeAll(MeHandlers, TasksHandlers, NotesHandlers, RitualsHandlers, ViewsHandlers, ArchiveHandlers, TokensHandlers, PublicHandlers)
 export { NotFound }

@@ -6,6 +6,8 @@ import {
   ApiTokenCreated,
   Archive,
   AuthOptions,
+  Daily,
+  DailyQuery,
   Forbidden,
   History,
   HistoryQuery,
@@ -17,6 +19,10 @@ import {
   NoteUpdate,
   PublicLinkRequest,
   PublicNote,
+  RetroPoint,
+  RetroPointCreate,
+  RetroPrep,
+  RetroQuery,
   RolloverRequest,
   RolloverResult,
   SavedView,
@@ -90,7 +96,7 @@ export class NotesApi extends HttpApiGroup.make("notes")
   .add(
     HttpApiEndpoint.get("list", "/", { success: Schema.Array(Note) }),
     HttpApiEndpoint.post("create", "/", { payload: NoteCreate, success: Note }),
-    HttpApiEndpoint.patch("update", "/:id", { params: id, payload: NoteUpdate, success: Note, error: [NotFound, Forbidden] }),
+    HttpApiEndpoint.patch("update", "/:id", { params: id, payload: NoteUpdate, success: Note, error: [NotFound, Forbidden, Invalid] }),
     HttpApiEndpoint.delete("remove", "/:id", { params: id, success: HttpApiSchema.NoContent, error: [NotFound, Forbidden] }),
     HttpApiEndpoint.get("tasks", "/:id/tasks", { params: id, success: Schema.Array(Task), error: NotFound }),
     HttpApiEndpoint.post("share", "/:id/shares", { params: id, payload: ShareRequest, success: Note, error: [NotFound, Forbidden, Invalid] }),
@@ -99,6 +105,19 @@ export class NotesApi extends HttpApiGroup.make("notes")
   )
   .middleware(Authentication)
   .prefix("/api/notes")
+{}
+
+// The daily stand-up and the sprint retro: always work, always the caller's own.
+export class RitualsApi extends HttpApiGroup.make("rituals")
+  .add(
+    HttpApiEndpoint.get("daily", "/daily", { query: DailyQuery, success: Daily }),
+    HttpApiEndpoint.get("retro", "/retro", { query: RetroQuery, success: RetroPrep, error: [NotFound, Forbidden, Invalid] }),
+    HttpApiEndpoint.get("points", "/retro/points", { success: Schema.Array(RetroPoint) }),
+    HttpApiEndpoint.post("addPoint", "/retro/points", { payload: RetroPointCreate, success: RetroPoint, error: Invalid }),
+    HttpApiEndpoint.delete("removePoint", "/retro/points/:id", { params: id, success: HttpApiSchema.NoContent, error: NotFound })
+  )
+  .middleware(Authentication)
+  .prefix("/api/rituals")
 {}
 
 export class ViewsApi extends HttpApiGroup.make("views")
@@ -153,6 +172,7 @@ export class WeekboardApi extends HttpApi.make("weekboard")
   .add(MeApi)
   .add(TasksApi)
   .add(NotesApi)
+  .add(RitualsApi)
   .add(ViewsApi)
   .add(ArchiveApi)
   .add(TokensApi)

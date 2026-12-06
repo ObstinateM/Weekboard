@@ -14,12 +14,15 @@ import {
   type TaskStatus,
   type TaskUpdate
 } from "@weekboard/domain"
+import { AppConfig, todayIn } from "../config"
 import { EVENT_COLUMNS, type Row, TASK_COLUMNS, toEvent, toTask } from "./rows"
+import { logStatusChanges } from "./statusEvents"
 
 export class Tasks extends Context.Service<Tasks, {
   list(userId: string, opts?: { readonly redactNotes?: boolean }): Effect.Effect<ReadonlyArray<Task>>
   history(userId: string, from: string, to: string): Effect.Effect<History, Invalid>
   events(userId: string, id: string): Effect.Effect<ReadonlyArray<TaskEvent>, NotFound>
+  eventsOf(userId: string, ids: ReadonlyArray<string>): Effect.Effect<ReadonlyArray<TaskEvent>>
   get(userId: string, id: string): Effect.Effect<Task, NotFound>
   create(userId: string, input: TaskCreate): Effect.Effect<Task, Invalid>
   update(userId: string, id: string, patch: TaskUpdate): Effect.Effect<Task, NotFound | Invalid>
@@ -35,6 +38,8 @@ export class Tasks extends Context.Service<Tasks, {
     Tasks,
     Effect.gen(function*() {
       const sql = yield* SqlClient.SqlClient
+      const config = yield* AppConfig
+      const serverToday = todayIn(config.timeZone)
       const cols = sql.literal(TASK_COLUMNS)
       const eventCols = sql.literal(EVENT_COLUMNS)
 
@@ -78,6 +83,13 @@ export class Tasks extends Context.Service<Tasks, {
         const rows = yield* sql<Row>`SELECT ${eventCols} FROM task_events e WHERE e.task_id = ${task.id}::uuid ORDER BY e.id`.pipe(Effect.orDie)
         return rows.map(toEvent)
       })
+
+      const eventsOf = Effect.fn("Tasks.eventsOf")(function*(userId: string, ids: ReadonlyArray<string>) {
+        if (ids.length === 0) return []
+        const rows = yield* sql<Row>`
+          SELECT ${eventCols} FROM task_events e WHERE e.user_id = ${userId}::uuid AND e.task_id IN ${sql.in(ids)} ORDER BY e.id`
+        return rows.map(toEvent)
+      }, Effect.orDie)
 
       const record = (userId: string, id: string, today: string, list: ReadonlyArray<{ kind: TaskEventKind; from?: string | null; to?: string | null }>) =>
         Arr.isReadonlyArrayNonEmpty(list)
@@ -138,15 +150,19 @@ export class Tasks extends Context.Service<Tasks, {
         }
       }, Effect.catchTag("SqlError", Effect.die))
 
-      const unblockDependents = (id: string) =>
-        sql`
+      const unblockDependents = (userId: string, id: string, day: string) =>
+        sql<Row>`
           UPDATE tasks SET status = 'todo', updated_at = now()
           WHERE status = 'blocked'
             AND id IN (SELECT task_id FROM task_deps WHERE depends_on = ${id}::uuid)
             AND NOT EXISTS (
               SELECT 1 FROM task_deps d JOIN tasks x ON x.id = d.depends_on
               WHERE d.task_id = tasks.id AND x.archived_at IS NULL AND x.status NOT IN ('done', 'dropped')
-            )`.pipe(Effect.orDie)
+            )
+          RETURNING id::text AS id`.pipe(
+          Effect.flatMap((rows) => logStatusChanges(sql, userId, day, rows.map((r) => ({ taskId: String(r.id), from: "blocked", to: "todo" })))),
+          Effect.orDie
+        )
 
       const create = Effect.fn("Tasks.create")(function*(userId: string, input: TaskCreate) {
         const title = input.title.trim()
@@ -167,6 +183,7 @@ export class Tasks extends Context.Service<Tasks, {
           ) RETURNING id::text AS id`.pipe(Effect.orDie)
         const id = String(rows[0]!.id)
         if (done) yield* record(userId, id, input.today, [{ kind: "done" }]).pipe(Effect.orDie)
+        yield* logStatusChanges(sql, userId, input.today, [{ taskId: id, from: null, to: status }]).pipe(Effect.orDie)
         if (deps.length > 0) yield* setDeps(userId, id, deps)
         return yield* get(userId, id).pipe(Effect.orDie)
       })
@@ -215,15 +232,18 @@ export class Tasks extends Context.Service<Tasks, {
             done_on = ${doneOn}::date,
             slip = slip + ${patch.carried ? 1 : 0},
             updated_at = now()
-          WHERE id = ${id}::uuid AND user_id = ${userId}::uuid`, record(userId, id, patch.today, events))).pipe(Effect.orDie)
-        if (isClosed(status) && !isClosed(current.status)) yield* unblockDependents(id)
+          WHERE id = ${id}::uuid AND user_id = ${userId}::uuid`, Effect.andThen(
+          record(userId, id, patch.today, events),
+          logStatusChanges(sql, userId, patch.today, [{ taskId: id, from: current.status, to: status }])
+        ))).pipe(Effect.orDie)
+        if (isClosed(status) && !isClosed(current.status)) yield* unblockDependents(userId, id, patch.today)
         return yield* get(userId, id).pipe(Effect.orDie)
       })
 
       const remove = Effect.fn("Tasks.remove")(function*(userId: string, id: string) {
         yield* get(userId, id)
         yield* sql`UPDATE tasks SET archived_at = now() WHERE id = ${id}::uuid AND user_id = ${userId}::uuid`.pipe(Effect.orDie)
-        yield* unblockDependents(id)
+        yield* unblockDependents(userId, id, yield* serverToday)
       })
 
       const archived = Effect.fn("Tasks.archived")(function*(userId: string) {
@@ -240,11 +260,13 @@ export class Tasks extends Context.Service<Tasks, {
           UPDATE tasks SET archived_at = NULL, updated_at = now()
           WHERE id = ${id}::uuid AND user_id = ${userId}::uuid AND archived_at IS NOT NULL RETURNING id`.pipe(Effect.orDie)
         if (rows.length === 0) return yield* new NotFound({ message: "No such task in the archive" })
-        yield* sql`
+        const reblocked = yield* sql<Row>`
           UPDATE tasks SET status = 'blocked', updated_at = now()
           WHERE status = 'todo' AND archived_at IS NULL
             AND id IN (SELECT task_id FROM task_deps WHERE depends_on = ${id}::uuid)
-            AND EXISTS (SELECT 1 FROM tasks r WHERE r.id = ${id}::uuid AND r.status NOT IN ('done', 'dropped'))`.pipe(Effect.orDie)
+            AND EXISTS (SELECT 1 FROM tasks r WHERE r.id = ${id}::uuid AND r.status NOT IN ('done', 'dropped'))
+          RETURNING id::text AS id`.pipe(Effect.orDie)
+        yield* logStatusChanges(sql, userId, yield* serverToday, reblocked.map((r) => ({ taskId: String(r.id), from: "todo", to: "blocked" }))).pipe(Effect.orDie)
         return yield* get(userId, id).pipe(Effect.orDie)
       })
 
@@ -278,7 +300,7 @@ export class Tasks extends Context.Service<Tasks, {
         return rows.map((r) => toTask(r, opts))
       }, Effect.orDie)
 
-      return Tasks.of({ list, history, events, get, create, update, remove, archived, restore, purge, purgeAll, rollover, forNote })
+      return Tasks.of({ list, history, events, eventsOf, get, create, update, remove, archived, restore, purge, purgeAll, rollover, forNote })
     })
   )
 }

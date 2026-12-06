@@ -59,3 +59,6 @@ export class AppConfig extends Context.Service<AppConfig, {
     })
   )
 }
+
+/** Today in the server's time zone, for changes that come without the caller's own day. */
+export const todayIn = (zone: DateTime.TimeZone) => Effect.map(DateTime.now, (now) => DateTime.formatIsoDate(DateTime.setZone(now, zone)))

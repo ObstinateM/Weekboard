@@ -146,5 +146,20 @@ export const migrations = {
     yield* sql`ALTER TABLE users ADD COLUMN default_area text NOT NULL DEFAULT 'work' CHECK (default_area IN ('personal', 'work'))`
     yield* sql`ALTER TABLE tasks ADD COLUMN area text NOT NULL DEFAULT 'work' CHECK (area IN ('personal', 'work'))`
     yield* sql`ALTER TABLE notes ADD COLUMN area text NOT NULL DEFAULT 'work' CHECK (area IN ('personal', 'work'))`
+  }),
+  "0007_rituals": Effect.gen(function*() {
+    const sql = yield* SqlClient.SqlClient
+    yield* sql`ALTER TABLE notes ADD COLUMN kind text NOT NULL DEFAULT 'meeting' CHECK (kind IN ('meeting', 'retro'))`
+    yield* sql`ALTER TABLE notes ADD CONSTRAINT notes_retro_is_work CHECK (kind <> 'retro' OR area = 'work')`
+    yield* sql`CREATE INDEX notes_retro_idx ON notes (user_id, date) WHERE kind = 'retro'`
+    yield* sql`
+      CREATE TABLE retro_points (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        text text NOT NULL,
+        day date NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now()
+      )`
+    yield* sql`CREATE INDEX retro_points_user_idx ON retro_points (user_id, day)`
   })
 }

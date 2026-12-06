@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto"
 import { Context, Effect, Layer, Option } from "effect"
 import { SqlClient } from "effect/sql"
-import { type Area, Forbidden, Invalid, Note, type NoteCreate, NotFound, type NoteUpdate, parseLine, parseNote } from "@weekboard/domain"
+import { type Area, Forbidden, Invalid, Note, type NoteCreate, type NoteKind, NotFound, type NoteUpdate, parseLine, parseNote, type TaskStatus } from "@weekboard/domain"
+import { AppConfig, todayIn } from "../config"
 import { json, type Row, str, strOrNull, toShares } from "./rows"
+import { logStatusChanges, type StatusChange } from "./statusEvents"
 import { isUuid } from "./Tasks"
 
 export interface Viewer {
@@ -11,7 +13,7 @@ export interface Viewer {
 }
 
 export const NOTE_COLUMNS = `
-  n.id::text AS id, n.user_id::text AS owner_id, u.name AS owner_name, n.title, n.area, n.date::text AS date, n.time, n.text,
+  n.id::text AS id, n.user_id::text AS owner_id, u.name AS owner_name, n.title, n.area, n.kind, n.date::text AS date, n.time, n.text,
   n.tags::text AS tags, n.people::text AS people, n.public_token, to_json(n.archived_at)#>>'{}' AS archived_at,
   to_json(n.created_at)#>>'{}' AS created_at, to_json(n.updated_at)#>>'{}' AS updated_at,
   (SELECT COALESCE(json_agg(json_build_object('email', s.email, 'name', (SELECT su.name FROM users su WHERE lower(su.email) = lower(s.email) LIMIT 1)) ORDER BY s.email)::text, '[]')
@@ -24,6 +26,7 @@ const toNote = (r: Row, viewerId: string | null) =>
     ownerName: str(r.ownerName),
     title: str(r.title),
     area: str(r.area) as Area,
+    kind: str(r.kind) as NoteKind,
     date: str(r.date),
     time: str(r.time),
     text: str(r.text),
@@ -44,7 +47,7 @@ export class Notes extends Context.Service<Notes, {
   list(viewer: Viewer): Effect.Effect<ReadonlyArray<Note>>
   get(viewer: Viewer, id: string): Effect.Effect<Note, NotFound>
   create(viewer: Viewer, input: NoteCreate): Effect.Effect<Note>
-  update(viewer: Viewer, id: string, patch: NoteUpdate): Effect.Effect<Note, NotFound | Forbidden>
+  update(viewer: Viewer, id: string, patch: NoteUpdate): Effect.Effect<Note, NotFound | Forbidden | Invalid>
   remove(viewer: Viewer, id: string): Effect.Effect<void, NotFound | Forbidden>
   share(viewer: Viewer, id: string, email: string): Effect.Effect<Note, NotFound | Forbidden | Invalid>
   unshare(viewer: Viewer, id: string, email: string): Effect.Effect<Note, NotFound | Forbidden>
@@ -59,6 +62,8 @@ export class Notes extends Context.Service<Notes, {
     Notes,
     Effect.gen(function*() {
       const sql = yield* SqlClient.SqlClient
+      const config = yield* AppConfig
+      const serverToday = todayIn(config.timeZone)
       const cols = sql.literal(NOTE_COLUMNS)
 
       const list = Effect.fn("Notes.list")(function*(viewer: Viewer) {
@@ -99,16 +104,20 @@ export class Notes extends Context.Service<Notes, {
             EXISTS (SELECT 1 FROM task_deps d WHERE d.depends_on = tasks.id) AS has_dependents
           FROM tasks WHERE source_note_id = ${noteId}::uuid AND source_index IS NOT NULL`
         const byIndex = new Map(existing.map((r) => [Number(r.sourceIndex), r]))
+        const changes: Array<StatusChange> = []
         for (const [index, raw] of actions.entries()) {
           const p = parseLine(raw, date)
           const tags = p.tags.length > 0 ? p.tags : noteTags
           const row = byIndex.get(index)
           if (!row) {
-            yield* sql`
+            const created = yield* sql<Row>`
               INSERT INTO tasks (user_id, title, status, area, day, tags, people, source_note_id, source_index, source_raw)
               VALUES (${userId}::uuid, ${p.title}, ${p.status ?? "todo"}, ${p.area ?? noteArea}, ${p.day ?? null}::date,
-                ${JSON.stringify(tags)}::jsonb, ${JSON.stringify(p.people)}::jsonb, ${noteId}::uuid, ${index}, ${raw})`
+                ${JSON.stringify(tags)}::jsonb, ${JSON.stringify(p.people)}::jsonb, ${noteId}::uuid, ${index}, ${raw})
+              RETURNING id::text AS id`
+            changes.push({ taskId: String(created[0]!.id), from: null, to: p.status ?? "todo" })
           } else if (str(row.sourceRaw) !== raw) {
+            if (p.status !== undefined) changes.push({ taskId: str(row.id), from: str(row.status) as TaskStatus, to: p.status })
             yield* sql`
               UPDATE tasks SET title = ${p.title}, tags = ${JSON.stringify(tags)}::jsonb, people = ${JSON.stringify(p.people)}::jsonb,
                 area = COALESCE(${p.area ?? null}::text, area),
@@ -124,15 +133,19 @@ export class Notes extends Context.Service<Notes, {
           if (untouched) yield* sql`DELETE FROM tasks WHERE id = ${str(row.id)}::uuid`
           else yield* sql`UPDATE tasks SET source_index = NULL WHERE id = ${str(row.id)}::uuid`
         }
+        yield* logStatusChanges(sql, userId, yield* serverToday, changes)
       })
 
       const create = Effect.fn("Notes.create")(function*(viewer: Viewer, input: NoteCreate) {
         const text = input.text ?? ""
         const parsed = parseNote(text, input.date)
+        const kind = input.kind ?? "meeting"
+        // A retro is always work.
+        const area = kind === "retro" ? "work" : input.area ?? null
         const rows = yield* sql<Row>`
-          INSERT INTO notes (user_id, title, area, date, time, text, tags, people)
+          INSERT INTO notes (user_id, title, area, kind, date, time, text, tags, people)
           VALUES (${viewer.id}::uuid, ${input.title ?? ""},
-            COALESCE(${input.area ?? null}::text, (SELECT default_area FROM users WHERE id = ${viewer.id}::uuid)),
+            COALESCE(${area}::text, (SELECT default_area FROM users WHERE id = ${viewer.id}::uuid)), ${kind},
             ${input.date}::date, ${input.time}, ${text},
             ${JSON.stringify(parsed.tags)}::jsonb, ${JSON.stringify(parsed.people)}::jsonb)
           RETURNING id::text AS id, area`
@@ -145,10 +158,13 @@ export class Notes extends Context.Service<Notes, {
         const note = yield* owned(viewer, id)
         const text = patch.text ?? note.text
         const date = patch.date ?? note.date
-        const area = patch.area ?? note.area
+        const kind = patch.kind ?? note.kind
+        if (kind === "retro" && patch.area === "personal") return yield* new Invalid({ message: "A retro is always work" })
+        // Turning a note into a retro moves it, and the tasks of its lines, to work.
+        const area = kind === "retro" ? "work" : patch.area ?? note.area
         const parsed = parseNote(text, date)
         yield* sql`
-          UPDATE notes SET title = ${patch.title ?? note.title}, area = ${area}, date = ${date}::date, time = ${patch.time ?? note.time},
+          UPDATE notes SET title = ${patch.title ?? note.title}, area = ${area}, kind = ${kind}, date = ${date}::date, time = ${patch.time ?? note.time},
             text = ${text}, tags = ${JSON.stringify(parsed.tags)}::jsonb, people = ${JSON.stringify(parsed.people)}::jsonb,
             updated_at = now()
           WHERE id = ${id}::uuid`.pipe(Effect.orDie)
