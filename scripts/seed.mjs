@@ -28,8 +28,18 @@ const task = (t) => call("POST", "/api/tasks", { today, ...t })
 const dns = await task({ title: "Point the new domain at the load balancer", status: "waiting", day: day(-1), tags: ["#website"], people: ["@ops"] })
 const certs = await task({ title: "Issue TLS certificates for the new domain", day: day(-2), tags: ["#website"], deps: [dns.id] })
 await task({ title: "Switch the website to the new domain", day: day(1), tags: ["#website"], deps: [certs.id] })
-await task({ title: "Review the pricing page copy", day: today, tags: ["#launch"], people: ["@sam"] })
-await task({ title: "Fix the flaky checkout test", status: "doing", day: today, tags: ["#app"] })
+await task({ title: "Review the pricing page copy", day: today, tags: ["#launch"], people: ["@sam"], notes: "Three plans, one sentence each. Sam wants it shorter." })
+await task({
+  title: "Fix the flaky checkout test",
+  status: "doing",
+  day: today,
+  tags: ["#app"],
+  notes: "Fails one run in ten, always on the payment step.\n\n- [x] Reproduce it locally\n- [x] Find the race\n- [ ] Wait for the payment event\n- [ ] Run it a hundred times"
+})
+await task({ title: "Call the plumber about the kitchen leak", area: "personal", status: "doing", day: today, tags: ["#home"] })
+await task({ title: "Pick a birthday present", area: "personal", day: today, tags: ["#family"] })
+await task({ title: "Look into a standing desk", area: "personal", tags: ["#home"] })
+await task({ title: "Dentist at 14:30", area: "personal", day: day(1), tags: ["#health"] })
 await task({ title: "Answer the partnership email", status: "done", day: today, tags: ["#launch"], people: ["@alex"] })
 await task({ title: "Send the monthly invoices", day: day(5), tags: ["#admin"] })
 await task({ title: "Renew the design tool licence", tags: ["#admin"] })

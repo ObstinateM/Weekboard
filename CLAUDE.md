@@ -1,6 +1,6 @@
 # weekboard
 
-pnpm monorepo: `packages/domain` (schemas, parser, HttpApi contract shared by both sides), `apps/api` (Effect HttpApi on Postgres, password and OIDC sessions, serves the built SPA), `apps/web` (React + shadcn, TanStack Query over the typed Effect client), `e2e` (Playwright against the production build).
+pnpm monorepo: `packages/domain` (schemas, parser, HttpApi contract shared by both sides), `apps/api` (Effect HttpApi on Postgres, password and OIDC sessions, serves the built SPA), `apps/web` (React + shadcn, TanStack Query over the typed Effect client), `apps/raycast` (Raycast extension over the same client, with an API token), `e2e` (Playwright against the production build).
 
 - Style every shadcn primitive in `apps/web/src/components/ui` directly; check for an existing shadcn component before writing a new one.
 - Keyboard handling lives in `apps/web/src/hooks/useKeyboard.ts`; h/j/k/l use DOM geometry from `lib/spatial.ts`, so any new task list must render cards with `data-task-card` and wrap columns in `data-col`.

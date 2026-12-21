@@ -93,6 +93,26 @@ mcp_servers:
 
 A token keeps working until you revoke it in the same dialog; the list shows when each one was last used. "Today" for an agent is the server's `TIME_ZONE`.
 
+## Raycast
+
+`apps/raycast` is a [Raycast](https://www.raycast.com) extension for macOS, installed from this repository:
+
+```sh
+pnpm install
+pnpm -F weekboard-raycast dev    # first time on a Mac: registers the extension, then stop it with ctrl+c
+pnpm raycast:install             # the production build; run it again after pulling changes
+```
+
+Raycast asks for your weekboard's URL and an API token (account menu, **api tokens**) the first time you run a command.
+
+| Command | What |
+|---|---|
+| **Tasks** | Today, the inbox and what is coming up. Return finishes a task; the actions menu sets a status, plans a day, moves between work and personal, or archives, and the toast undoes it. The search field takes the web app's filters, and adds what you typed as a task with Command N |
+| **Add Task** | One line, with the same tokens as the web app: `Release notes #launch ^fri` |
+| **Note Retro Point** | A private point for your next retro |
+
+Add Task and Note Retro Point also work as fallback commands: type the line in Raycast first, then pick the command. The extension does not know when the web app is in screen sharing mode; pick **Work** in the Tasks menu before a call.
+
 ## Keyboard
 
 | Keys | Action |
@@ -140,6 +160,7 @@ The repository is a pnpm workspace:
 | `packages/domain` | Schemas, the task and note parsers, and the HTTP API contract shared by server and client |
 | `apps/api` | The server: [Effect](https://effect.website) `HttpApi` on Postgres, OIDC and password sessions. In production it also serves the built web app |
 | `apps/web` | React, [shadcn/ui](https://ui.shadcn.com) primitives styled in place, TanStack Query over the typed Effect client |
+| `apps/raycast` | The Raycast extension, over the same typed client with an API token |
 | `e2e` | Playwright tests against the production build |
 
 The client is derived from the same `HttpApi` definition the server implements, so a change to an endpoint is checked on both sides at compile time.
@@ -159,9 +180,13 @@ API tests create and reset a `weekboard_test` database; end-to-end tests use `we
 
 Push a `v*` tag. The release workflow builds the image and publishes it to the GitHub Container Registry of the repository owner.
 
+Before a release that changes the screens, retake the README screenshots from a seeded demo account: `node e2e/screenshots.mjs <url of a running instance>`.
+
 ## License
 
 Weekboard is free to use, modify and share for **noncommercial** purposes: personal projects and hobbies, study, research, and use by charities, schools and public institutions. The exact terms are the [PolyForm Noncommercial License 1.0.0](LICENSE).
+
+The Raycast extension in `apps/raycast` is the exception: it is under the [MIT License](apps/raycast/LICENSE), as the Raycast Store requires, and so are the copies of `packages/domain` files that `pnpm -F weekboard-raycast export-store` puts in the published extension.
 
 **Commercial use needs an agreement first.** That includes using it inside a company, selling it, offering it as a paid or hosted service, or bundling it in a commercial product. Open an issue on this repository to discuss terms.
 
