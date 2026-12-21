@@ -1,5 +1,6 @@
 // Writes the extension as the Raycast Store wants it: on its own, installed with npm, without the workspace.
 // The parts of @weekboard/domain it uses are copied into src/domain.
+// The Store screenshots only live there, in metadata, which is left alone.
 // usage: node scripts/export-store.mjs <raycast/extensions checkout>/extensions/weekboard
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
@@ -12,7 +13,7 @@ if (!target) throw new Error("usage: node scripts/export-store.mjs <target direc
 const here = join(dirname(fileURLToPath(import.meta.url)), "..")
 const domain = join(here, "../../packages/domain/src")
 
-for (const entry of ["src", "assets", "metadata", "README.md", "CHANGELOG.md", "LICENSE"]) {
+for (const entry of ["src", "assets", "README.md", "CHANGELOG.md", "LICENSE"]) {
   rmSync(join(target, entry), { recursive: true, force: true })
   if (existsSync(join(here, entry))) cpSync(join(here, entry), join(target, entry), { recursive: true })
 }

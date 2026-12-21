@@ -115,7 +115,7 @@ export default function Tasks() {
             <Action title={showingDetail ? "Hide Details" : "Show Details"} icon={Icon.Sidebar} onAction={() => setShowingDetail(!showingDetail)} />
           </ActionPanel.Section>
           <ActionPanel.Section>
-            <ActionPanel.Submenu title="Set Status" icon={Icon.CircleProgress50} shortcut={{ modifiers: ["cmd", "shift"], key: "s" }}>
+            <ActionPanel.Submenu title="Set Status" icon={Icon.CircleProgress50} shortcut={{ modifiers: ["cmd"], key: "d" }}>
               {TASK_STATUSES.filter((s) => s !== task.status).map((s) => (
                 <Action key={s} title={STATUS_LABEL[s]} icon={STATUS_ICON[s]} onAction={() => setStatus(task, s)} />
               ))}
