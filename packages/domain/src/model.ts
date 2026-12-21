@@ -4,6 +4,16 @@ export const TASK_STATUSES = ["todo", "doing", "blocked", "waiting", "done", "dr
 export const TaskStatus = Schema.Literals(TASK_STATUSES)
 export type TaskStatus = typeof TaskStatus.Type
 
+/** Plain words for each status, as people read them. */
+export const STATUS_LABEL: Record<TaskStatus, string> = {
+  todo: "To do",
+  doing: "In progress",
+  blocked: "Blocked",
+  waiting: "Waiting",
+  done: "Done",
+  dropped: "Dropped"
+}
+
 export const isClosed = (s: TaskStatus) => s === "done" || s === "dropped"
 
 export const DayKey = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/))

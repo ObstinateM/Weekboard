@@ -1,7 +1,7 @@
 import { ChevronRight, Plus } from "lucide-react"
 import { type ReactNode, useMemo } from "react"
 import { Link } from "wouter"
-import { addDays, isClosed, matchesFilter, parseNote, shortDay, type Task, weekday } from "@weekboard/domain"
+import { addDays, byRank, matchesFilter, parseNote, planToday, shortDay, type Task, weekday } from "@weekboard/domain"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -17,9 +17,6 @@ import { useNewNote } from "@/hooks/useNewNote"
 import { useMe, useNotes, useTaskActions, useTasks } from "@/lib/queries"
 import { useShownArea, useUi } from "@/lib/store"
 import { cn } from "@/lib/utils"
-
-const RANK: Record<string, number> = { doing: 0, todo: 1, blocked: 2, waiting: 3, done: 4, dropped: 5 }
-const byRank = (a: Task, b: Task) => RANK[a.status]! - RANK[b.status]! || b.slip - a.slip || a.createdAt.localeCompare(b.createdAt)
 
 const FULL_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const
 const longDay = (k: string) => `${FULL_DAYS[weekday(k)]} ${shortDay(k).slice(4)}`
@@ -39,19 +36,11 @@ export function TodayView() {
   const all = tasks ?? []
 
   const vis = useMemo(() => all.filter((t) => matchesFilter(t, filter)), [all, filter])
-  const tray = me?.carryMode === "tray"
-  const slipped = vis.filter((t) => t.day !== null && t.day < today && !isClosed(t.status)).sort(byRank)
-  const inbox = vis.filter((t) => t.day === null && !isClosed(t.status)).sort(byRank)
-  const todayOpen = vis.filter((t) => (t.day === today || (!tray && t.day !== null && t.day < today)) && !isClosed(t.status)).sort(byRank)
-  const doing = todayOpen.filter((t) => t.status === "doing")
-  const todo = todayOpen.filter((t) => t.status === "todo")
-  const parked = todayOpen.filter((t) => t.status === "waiting" || t.status === "blocked")
-  const todayDone = vis.filter((t) => t.status === "done" && (t.doneOn === today || t.day === today))
+  const { doing, todo, parked, leftover, inbox, later, done: todayDone } = planToday(vis, today, me?.carryMode ?? "auto")
+  const todayOpen = doing.length + todo.length + parked.length
   const meetings = notes.filter((n) => n.date === today).sort((a, b) => a.time.localeCompare(b.time))
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i + 1))
-  const lastDay = days[days.length - 1]!
-  const later = vis.filter((t) => t.day !== null && t.day > lastDay && !isClosed(t.status)).sort((a, b) => (a.day ?? "").localeCompare(b.day ?? ""))
-  const total = todayOpen.length + todayDone.length
+  const total = todayOpen + todayDone.length
 
   if (isPending) return <Loading />
 
@@ -74,14 +63,14 @@ export function TodayView() {
           )}
         </div>
 
-        {tray && slipped.length > 0 && (
+        {leftover.length > 0 && (
           <Alert className="mb-5 animate-rise border-st-waiting/50 bg-st-waiting/5">
             <AlertTitle className="text-st-waiting">
-              {slipped.length} left over from earlier days
+              {leftover.length} left over from earlier days
             </AlertTitle>
             <AlertDescription className="w-full">
               <ul className="mt-1 flex w-full flex-col">
-                {slipped.map((t) => (
+                {leftover.map((t) => (
                   <li key={t.id} className="flex flex-col gap-1 border-t border-st-waiting/20 py-2 first:border-none">
                     <span className="flex items-baseline gap-2 text-foreground">
                       <span className="min-w-0 flex-1"><CodeText text={t.title} /></span>
@@ -109,7 +98,7 @@ export function TodayView() {
           </Alert>
         )}
 
-        {todayOpen.length === 0 ? (
+        {todayOpen === 0 ? (
           <Empty className="border-none p-6">
             <EmptyHeader>
               <EmptyTitle className="text-[1.1rem]">Nothing left for today</EmptyTitle>

@@ -1,4 +1,4 @@
-import type { TaskStatus } from "@weekboard/domain"
+import { STATUS_LABEL, type TaskStatus } from "@weekboard/domain"
 import { cn } from "@/lib/utils"
 
 export const STATUS_META: Record<TaskStatus, { glyph: string; text: string; bg: string; border: string }> = {
@@ -10,15 +10,7 @@ export const STATUS_META: Record<TaskStatus, { glyph: string; text: string; bg: 
   dropped: { glyph: "-", text: "text-st-dropped", bg: "bg-st-dropped", border: "border-st-dropped" }
 }
 
-/** Plain words for each status, as people read them. */
-export const STATUS_LABEL: Record<TaskStatus, string> = {
-  todo: "To do",
-  doing: "In progress",
-  blocked: "Blocked",
-  waiting: "Waiting",
-  done: "Done",
-  dropped: "Dropped"
-}
+export { STATUS_LABEL }
 
 export function StatusGlyph({ status, className }: { status: TaskStatus; className?: string }) {
   const meta = STATUS_META[status]
