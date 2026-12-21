@@ -18,10 +18,10 @@
   },
   "devDependencies": {
     "@types/node": "^24.13.3",
-    "concurrently": "^10.0.5",
+    "concurrently": "^10.1.0",
     "effect": "4.2.0",
     "typescript": "7.0.2",
-    "vitest": "^5.0.2"
+    "vitest": "^5.1.2"
   },
   "license": "PolyForm-Noncommercial-1.0.0"
 }
