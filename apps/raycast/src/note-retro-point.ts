@@ -2,7 +2,7 @@ import { type LaunchProps, showHUD, showToast, Toast } from "@raycast/api"
 import { todayKey } from "@weekboard/domain"
 import { api, showError } from "./lib/weekboard"
 
-export default async function NoteRetroPoint({ arguments: args, fallbackText }: LaunchProps<{ arguments: { text: string } }>) {
+export default async function NoteRetroPoint({ arguments: args, fallbackText }: LaunchProps<{ arguments: Arguments.NoteRetroPoint }>) {
   const text = (fallbackText ?? args.text).trim()
   if (!text) {
     await showToast({ style: Toast.Style.Failure, title: "The point is empty" })

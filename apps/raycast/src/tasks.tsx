@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List, showToast, Toast } from "@raycast/api"
+import { Action, ActionPanel, Color, Icon, Keyboard, List, openExtensionPreferences, showToast, Toast } from "@raycast/api"
 import { useCachedPromise, useCachedState } from "@raycast/utils"
 import {
   addDays,
@@ -39,17 +39,19 @@ export default function Tasks() {
   // Read synchronously, so a stored "work" never lets personal tasks flash by on a shared screen.
   const [area, setArea] = useCachedState<"all" | Area>("area", "all")
   const [showingDetail, setShowingDetail] = useCachedState("showing-detail", false)
-  const { data, isLoading, revalidate } = useCachedPromise(load, [], { failureToastOptions: { title: "Tasks not loaded" } })
+  const { data, error, isLoading, revalidate } = useCachedPromise(load, [], { failureToastOptions: { title: "Tasks not loaded" } })
 
   const shown = (data?.tasks ?? []).filter((t) => (area === "all" || t.area === area) && matchesFilter(t, search))
   const plan = planToday(shown, today, data?.carryMode ?? "auto")
   const draft = taskFromLine(search, today)
 
-  // Every change goes through here: say what happened, offer to undo it, and reload the list.
-  const run = async (label: string, change: () => Promise<unknown>, undo?: () => Promise<unknown>) => {
+  // Every change goes through here: say what happened, offer to undo it, and reload the list. Tells whether it worked.
+  const run = async (label: string, change: () => Promise<unknown>, undo?: () => Promise<unknown>): Promise<boolean> => {
     const toast = await showToast({ style: Toast.Style.Animated, title: label })
+    let changed = false
     try {
       await change()
+      changed = true
       toast.style = Toast.Style.Success
       if (undo) {
         toast.primaryAction = {
@@ -62,6 +64,7 @@ export default function Tasks() {
       await showError("Nothing changed", e)
     }
     revalidate()
+    return changed
   }
 
   const update = (task: Task, label: string, payload: TaskUpdate, before: Omit<TaskUpdate, "today">) => {
@@ -84,8 +87,10 @@ export default function Tasks() {
     )
   const create = async () => {
     if (!draft) return
-    await run(`Added: ${draft.title}`, () => api((c) => c.tasks.create({ payload: { ...draft, area: draft.area ?? (area === "all" ? undefined : area) } })))
-    setSearch("")
+    const added = await run(`Added: ${draft.title}`, () =>
+      api((c) => c.tasks.create({ payload: { ...draft, area: draft.area ?? (area === "all" ? undefined : area) } }))
+    )
+    if (added) setSearch("")
   }
 
   const general = (
@@ -168,12 +173,28 @@ export default function Tasks() {
         </List.Dropdown>
       }
     >
-      <List.EmptyView
-        icon={Icon.CheckCircle}
-        title={draft ? `Add “${draft.title}”` : "Nothing planned"}
-        description={draft ? "No task matches. Press return to add it." : "Type a line to add a task."}
-        actions={<ActionPanel>{general}</ActionPanel>}
-      />
+      {data ? (
+        <List.EmptyView
+          icon={Icon.CheckCircle}
+          title={draft ? `Add “${draft.title}”` : "Nothing planned"}
+          description={draft ? "No task matches. Press return to add it." : "Type a line to add a task."}
+          actions={<ActionPanel>{general}</ActionPanel>}
+        />
+      ) : error && !isLoading ? (
+        <List.EmptyView
+          icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
+          title="Tasks not loaded"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} shortcut={Keyboard.Shortcut.Common.Refresh} onAction={revalidate} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView icon={Icon.CircleProgress} title="Loading tasks" />
+      )}
       {section("In Progress", plan.doing)}
       {section("To Do", plan.todo)}
       {section("Waiting or Blocked", plan.parked)}

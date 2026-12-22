@@ -13,7 +13,7 @@ if (!target) throw new Error("usage: node scripts/export-store.mjs <target direc
 const here = join(dirname(fileURLToPath(import.meta.url)), "..")
 const domain = join(here, "../../packages/domain/src")
 
-for (const entry of ["src", "assets", "README.md", "CHANGELOG.md", "LICENSE"]) {
+for (const entry of ["src", "assets", "README.md", "CHANGELOG.md"]) {
   rmSync(join(target, entry), { recursive: true, force: true })
   if (existsSync(join(here, entry))) cpSync(join(here, entry), join(target, entry), { recursive: true })
 }

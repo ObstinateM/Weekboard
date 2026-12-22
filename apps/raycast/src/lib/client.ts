@@ -14,7 +14,7 @@ const API_ERRORS = ["Unauthorized", "NotFound", "Forbidden", "Invalid"]
 const describe = (e: unknown, url: string) =>
   Predicate.hasProperty(e, "_tag") && API_ERRORS.includes(String(e._tag)) && Predicate.hasProperty(e, "message") && Predicate.isString(e.message)
     ? e.message
-    : `No usable answer from weekboard at ${url}. Check the URL in the extension's settings.`
+    : `No usable answer from Weekboard at ${url}. Check the URL in the extension's settings.`
 
 /** The web app's typed client, signed in with a personal access token instead of a cookie. */
 export const connect = (options: { readonly url: string; readonly token: string }) => {
