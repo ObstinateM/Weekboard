@@ -14,6 +14,7 @@ describe("parseDay", () => {
     expect(parseDay("mon", today)).toBe("2026-09-28")
     expect(parseDay("thursday", today)).toBe("2026-10-01")
     expect(parseDay("Thurs", today)).toBe("2026-10-01")
+    expect(parseDay("weds", today)).toBe("2026-09-30")
   })
   it("does not take a word that only starts like a weekday", () => {
     for (const word of ["money", "monthly", "sunset", "friend", "mo"]) expect(parseDay(word, today)).toBeUndefined()
