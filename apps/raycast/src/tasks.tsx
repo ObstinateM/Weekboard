@@ -3,6 +3,7 @@ import { useCachedPromise, useCachedState } from "@raycast/utils"
 import {
   addDays,
   type Area,
+  type CarryMode,
   type DayKey,
   matchesFilter,
   planToday,
@@ -17,7 +18,7 @@ import {
 } from "@weekboard/domain"
 import { useState } from "react"
 import { moveTo, taskFromLine } from "./lib/actions"
-import { api, capitalise, showError, weekboardUrl } from "./lib/weekboard"
+import { api, capitalise, showError, tokenKey, weekboardUrl } from "./lib/weekboard"
 
 const STATUS_ICON: Record<TaskStatus, { source: Icon; tintColor: Color }> = {
   todo: { source: Icon.Circle, tintColor: Color.SecondaryText },
@@ -28,7 +29,14 @@ const STATUS_ICON: Record<TaskStatus, { source: Icon; tintColor: Color }> = {
   dropped: { source: Icon.MinusCircle, tintColor: Color.SecondaryText }
 }
 
-const load = async () => {
+interface Loaded {
+  readonly tasks: ReadonlyArray<Task>
+  readonly carryMode: CarryMode
+}
+
+// Takes the server and the token without reading them: useCachedPromise keys its cache on the arguments, and another
+// server or account must never show the tasks of the previous one.
+const load: (url: string, tokenKey: string) => Promise<Loaded> = async () => {
   const [tasks, me] = await Promise.all([api((c) => c.tasks.list()), api((c) => c.me.get())])
   return { tasks, carryMode: me.carryMode }
 }
@@ -39,10 +47,12 @@ export default function Tasks() {
   // Read synchronously, so a stored "work" never lets personal tasks flash by on a shared screen.
   const [area, setArea] = useCachedState<"all" | Area>("area", "all")
   const [showingDetail, setShowingDetail] = useCachedState("showing-detail", false)
-  const { data, error, isLoading, revalidate } = useCachedPromise(load, [], { failureToastOptions: { title: "Tasks not loaded" } })
+  const { data, error, isLoading, revalidate } = useCachedPromise(load, [weekboardUrl, tokenKey], { failureToastOptions: { title: "Tasks not loaded" } })
 
   const shown = (data?.tasks ?? []).filter((t) => (area === "all" || t.area === area) && matchesFilter(t, search))
   const plan = planToday(shown, today, data?.carryMode ?? "auto")
+  // Dropped and older done tasks can match the search without being in any section.
+  const hasRows = Object.values(plan).some((tasks) => tasks.length > 0)
   const draft = taskFromLine(search, today)
 
   // Every change goes through here: say what happened, offer to undo it, and reload the list. Tells whether it worked.
@@ -90,7 +100,8 @@ export default function Tasks() {
     const added = await run(`Added: ${draft.title}`, () =>
       api((c) => c.tasks.create({ payload: { ...draft, area: draft.area ?? (area === "all" ? undefined : area) } }))
     )
-    if (added) setSearch("")
+    // Keeps what was typed while the request was running.
+    if (added) setSearch((current) => (current === search ? "" : current))
   }
 
   const general = (
@@ -160,7 +171,7 @@ export default function Tasks() {
   return (
     <List
       isLoading={isLoading}
-      isShowingDetail={showingDetail && shown.length > 0}
+      isShowingDetail={showingDetail && hasRows}
       filtering={false}
       searchText={search}
       onSearchTextChange={setSearch}
