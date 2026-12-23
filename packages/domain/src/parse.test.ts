@@ -13,12 +13,23 @@ describe("parseDay", () => {
     expect(parseDay("fri", today)).toBe(today)
     expect(parseDay("mon", today)).toBe("2026-09-28")
     expect(parseDay("thursday", today)).toBe("2026-10-01")
+    expect(parseDay("Thurs", today)).toBe("2026-10-01")
+  })
+  it("does not take a word that only starts like a weekday", () => {
+    for (const word of ["money", "monthly", "sunset", "friend", "mo"]) expect(parseDay(word, today)).toBeUndefined()
   })
   it("reads dates and offsets", () => {
     expect(parseDay("30/09", today)).toBe("2026-09-30")
     expect(parseDay("2026-10-12", today)).toBe("2026-10-12")
     expect(parseDay("+3", today)).toBe("2026-09-28")
     expect(parseDay("banana", today)).toBeUndefined()
+  })
+  it("refuses dates that do not exist", () => {
+    for (const date of ["31/02", "31/04/2027", "29/02/2027", "0/10", "12/13", "2026-02-31", "2026-99-99"]) {
+      expect(parseDay(date, today)).toBeUndefined()
+    }
+    expect(parseDay("29/02/2028", today)).toBe("2028-02-29")
+    expect(parseDay("2028-02-29", today)).toBe("2028-02-29")
   })
 })
 
@@ -37,6 +48,7 @@ describe("parseLine", () => {
     expect(p.title).toBe("Ship it ^soon !now")
     expect(p.day).toBeUndefined()
     expect(p.status).toBeUndefined()
+    expect(parseLine("Pay ^money ^31/02", today)).toMatchObject({ title: "Pay ^money ^31/02", day: undefined })
   })
 })
 
